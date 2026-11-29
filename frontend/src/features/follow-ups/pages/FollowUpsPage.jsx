@@ -257,6 +257,33 @@ export default function FollowUpsPage() {
                     <span>Due: {formatDate(item.due_at)}</span>
                     <span>Assigned to: {item.assigned_to_name || 'Unassigned'}</span>
                   </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-peach-sand/50 px-2.5 py-1 font-medium text-inkberry/70">
+                      {Number(item.message_count || 0)} scheduled message{Number(item.message_count || 0) === 1 ? '' : 's'}
+                    </span>
+                    {item.latest_message_status ? (
+                      <>
+                        <span className="text-inkberry/45">Latest:</span>
+                        <span className="font-medium capitalize text-inkberry/70">
+                          {item.latest_message_channel}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-1 font-semibold capitalize ${
+                          item.latest_message_status === 'delivered'
+                            ? 'bg-inkberry/10 text-inkberry'
+                            : item.latest_message_status === 'failed'
+                              ? 'bg-red-100 text-red-700'
+                              : item.latest_message_status === 'pending'
+                                ? 'bg-peach-sand/60 text-inkberry'
+                                : 'bg-inkberry/5 text-inkberry/65'
+                        }`}>
+                          {item.latest_message_status.replaceAll('_', ' ')}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-inkberry/45">No message scheduled</span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
