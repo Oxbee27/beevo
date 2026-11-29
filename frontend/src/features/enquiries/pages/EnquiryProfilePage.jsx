@@ -179,6 +179,9 @@ export default function EnquiryProfilePage() {
             <p className="mt-1 text-sm text-inkberry/55">
               Customer: {enquiry.customer_name || 'Unknown customer'}
             </p>
+            <p className="mt-1 break-all text-sm text-inkberry/60">
+              {enquiry.customer_email || 'No email provided'}
+            </p>
           </div>
 
           <button

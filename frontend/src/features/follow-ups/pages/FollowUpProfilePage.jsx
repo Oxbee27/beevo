@@ -230,6 +230,9 @@ export default function FollowUpProfilePage() {
             <div>
               <p className="text-xs text-inkberry/50">Customer</p>
               <p className="mt-1 break-words font-medium text-inkberry">{followUp.customer_name || '—'}</p>
+              <p className="mt-1 break-all text-sm text-inkberry/60">
+                {followUp.customer_email || 'No email provided'}
+              </p>
             </div>
             <div>
               <p className="text-xs text-inkberry/50">Related enquiry</p>

@@ -5,7 +5,8 @@ export async function getEnquiry(businessId, enquiryId) {
   const result = await pool.query(
     `SELECT
        e.*,
-       c.name AS customer_name
+       c.name AS customer_name,
+        c.email AS customer_email
      FROM enquiries e
      JOIN customers c
        ON c.id = e.customer_id

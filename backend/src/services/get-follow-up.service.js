@@ -6,6 +6,7 @@ export async function getFollowUp(businessId, followUpId) {
        f.*,
        e.subject AS enquiry_subject,
        c.name AS customer_name,
+        c.email AS customer_email,
        u.name AS assigned_to_name
      FROM follow_ups f
      JOIN enquiries e
