@@ -23,6 +23,7 @@ import { handlePaystackWebhook } from "./controllers/paystack-webhook.controller
 
 import communicationsRoutes from "./routes/communications.routes.js";
 import conversationsRoutes from "./routes/conversations.routes.js";
+import platformRoutes from "./routes/platform.routes.js";
 const app = express();
 
 // Trust Render's reverse proxy (one hop).
@@ -128,6 +129,7 @@ app.get("/auth/me", authenticateToken, (req, res) => {
 app.use("/enquiries", enquiryRoutes);
 app.use("/communications", communicationsRoutes);
 app.use("/conversations", conversationsRoutes);
+app.use("/platform", platformRoutes);
 app.use("/follow-ups", followUpRoutes);
 app.use("/dashboard", dashboardRoutes);
 app.use("/wallet", walletRoutes);

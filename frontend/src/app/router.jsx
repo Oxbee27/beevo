@@ -12,6 +12,7 @@ import ProductsPage from '../features/products/pages/ProductsPage.jsx'
 import CommunicationPage from '../features/communication/pages/CommunicationPage.jsx'
 import BusinessCommunicationSettingsPage from '../features/communication/pages/BusinessCommunicationSettingsPage.jsx'
 import WalletPage from '../features/wallet/pages/WalletPage.jsx'
+import PlatformPage from '../features/platform/pages/PlatformPage.jsx'
 import LoginPage from '../features/authentication/pages/LoginPage.jsx'
 import RegisterPage from '../features/authentication/pages/RegisterPage.jsx'
 import ProtectedRoute from '../routes/ProtectedRoute.jsx'
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
+      { path: '/platform', element: <PlatformPage /> },
       {
         path: '/',
         element: <App />,
