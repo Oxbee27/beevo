@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { parseWhatsAppTemplateBodyValues } from '../../communication/utils/whatsapp-template.js'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.jsx'
 import {
   getFollowUp,
@@ -62,6 +63,8 @@ export default function FollowUpProfilePage() {
     channel: 'email',
     subject: '',
     body: '',
+    templateKey: '',
+    whatsappCategory: 'utility',
     scheduledFor: '',
   })
 
@@ -134,12 +137,29 @@ export default function FollowUpProfilePage() {
         payload.subject = messageForm.subject.trim()
       }
 
+      if (messageForm.channel === 'whatsapp') {
+        const templateKey = messageForm.templateKey.trim()
+        if (!/^[a-z0-9_]+$/.test(templateKey)) {
+          throw new Error('Enter a valid approved WhatsApp template name.')
+        }
+
+        const parsedTemplate = parseWhatsAppTemplateBodyValues(messageForm.body)
+        if (parsedTemplate.error) throw new Error(parsedTemplate.error)
+
+        payload.body = ''
+        payload.templateKey = templateKey
+        payload.whatsappCategory = messageForm.whatsappCategory
+        payload.templateComponents = parsedTemplate.templateComponents
+      }
+
       await scheduleFollowUpMessage(id, payload)
 
       setMessageForm({
         channel: 'email',
         subject: '',
         body: '',
+        templateKey: '',
+        whatsappCategory: 'utility',
         scheduledFor: '',
       })
       setNotice('Message scheduled successfully.')
@@ -337,7 +357,14 @@ export default function FollowUpProfilePage() {
             <select
               id="message-channel"
               value={messageForm.channel}
-              onChange={(event) => setMessageForm({ ...messageForm, channel: event.target.value, subject: '' })}
+              onChange={(event) => setMessageForm({
+                ...messageForm,
+                channel: event.target.value,
+                subject: '',
+                body: '',
+                templateKey: '',
+                whatsappCategory: 'utility',
+              })}
               className={fieldClass}
             >
               <option value="email">Email</option>
@@ -362,19 +389,64 @@ export default function FollowUpProfilePage() {
             </div>
           )}
 
+          {messageForm.channel === 'whatsapp' && (
+            <>
+              <div>
+                <label htmlFor="message-whatsapp-category" className={labelClass}>
+                  WhatsApp template category
+                </label>
+                <select
+                  id="message-whatsapp-category"
+                  required
+                  value={messageForm.whatsappCategory}
+                  onChange={(event) => setMessageForm({ ...messageForm, whatsappCategory: event.target.value })}
+                  className={fieldClass}
+                >
+                  <option value="utility">Utility</option>
+                  <option value="marketing">Marketing</option>
+                  <option value="authentication">Authentication</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="message-template-key" className={labelClass}>
+                  Approved template name
+                </label>
+                <input
+                  id="message-template-key"
+                  required
+                  maxLength={250}
+                  pattern="[a-z0-9_]+"
+                  value={messageForm.templateKey}
+                  onChange={(event) => setMessageForm({ ...messageForm, templateKey: event.target.value })}
+                  placeholder="approved_template_name"
+                  className={fieldClass}
+                />
+              </div>
+            </>
+          )}
+
           <div className="md:col-span-2">
-            <label htmlFor="message-body" className={labelClass}>Message</label>
+            <label htmlFor="message-body" className={labelClass}>
+              {messageForm.channel === 'whatsapp' ? 'Template body values' : 'Message'}
+            </label>
             <textarea
               id="message-body"
-              required
-              minLength={1}
+              required={messageForm.channel !== 'whatsapp'}
+              minLength={messageForm.channel === 'whatsapp' ? undefined : 1}
               maxLength={10000}
               rows={5}
               value={messageForm.body}
               onChange={(event) => setMessageForm({ ...messageForm, body: event.target.value })}
-              placeholder="Write the message you want to send to the customer..."
+              placeholder={messageForm.channel === 'whatsapp'
+                ? 'Enter one placeholder value per line, in template order. Leave empty if there are no body placeholders.'
+                : 'Write the message you want to send to the customer...'}
               className={fieldClass}
             />
+            {messageForm.channel === 'whatsapp' && (
+              <p className="mt-1 text-xs text-inkberry/55">
+                These values fill the approved template placeholders; they are not a free-text WhatsApp message.
+              </p>
+            )}
           </div>
 
           <div>

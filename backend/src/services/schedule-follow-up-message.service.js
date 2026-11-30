@@ -13,6 +13,10 @@ function sameRequest(existing, input, followUpId, recipient) {
     existing.recipient === recipient &&
     (existing.subject ?? null) === (input.subject ?? null) &&
     existing.body === input.body &&
+    (existing.template_key ?? null) === (input.templateKey ?? null) &&
+    (existing.whatsapp_category ?? null) === (input.whatsappCategory ?? null) &&
+    JSON.stringify(existing.template_components ?? []) ===
+      JSON.stringify(input.templateComponents ?? []) &&
     new Date(existing.scheduled_for).getTime() ===
       new Date(input.scheduledFor).getTime()
   );
@@ -155,6 +159,9 @@ export async function scheduleFollowUpMessage(
           recipient,
           subject,
           body,
+          template_key,
+          template_components,
+          whatsapp_category,
           status,
           scheduled_for,
           next_attempt_at,
@@ -162,7 +169,7 @@ export async function scheduleFollowUpMessage(
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8,
-          'pending', $9, $9, $10
+          $9, $10::JSONB, $11, 'pending', $12, $12, $13
         )
         ON CONFLICT (business_id, idempotency_key)
         DO NOTHING
@@ -176,7 +183,10 @@ export async function scheduleFollowUpMessage(
         input.channel,
         recipient,
         input.subject ?? null,
-        input.body,
+        input.channel === "whatsapp" ? `WhatsApp template: ${input.templateKey}` : input.body,
+        input.channel === "whatsapp" ? input.templateKey : null,
+        JSON.stringify(input.channel === "whatsapp" ? input.templateComponents ?? [] : []),
+        input.channel === "whatsapp" ? input.whatsappCategory : null,
         scheduledDate,
         input.idempotencyKey ?? null,
       ],

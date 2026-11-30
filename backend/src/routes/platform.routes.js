@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { authenticateToken } from "../middleware/auth.middleware.js";
 import { requirePlatformAdmin } from "../middleware/require-platform-admin.middleware.js";
-import { getPlatformOverviewController } from "../controllers/platform-admin.controller.js";
+import {
+  getPlatformOverviewController,
+  getCommunicationPricingController,
+  updateCommunicationPricingController,
+} from "../controllers/platform-admin.controller.js";
 
 const router = Router();
 
@@ -9,5 +13,7 @@ router.use(authenticateToken);
 router.use(requirePlatformAdmin);
 
 router.get("/overview", getPlatformOverviewController);
+router.get("/communication-pricing", getCommunicationPricingController);
+router.put("/communication-pricing", updateCommunicationPricingController);
 
 export default router;

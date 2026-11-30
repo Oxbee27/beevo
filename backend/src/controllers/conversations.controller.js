@@ -261,6 +261,9 @@ export async function sendConversationReplyController(req, res) {
   const templateComponents = body.templateComponents === undefined
     ? []
     : body.templateComponents;
+  const whatsappCategory = typeof body.whatsappCategory === "string"
+    ? body.whatsappCategory.trim()
+    : "";
   const idempotencyKey = typeof body.idempotencyKey === "string"
     ? body.idempotencyKey.trim()
     : undefined;
@@ -297,6 +300,13 @@ export async function sendConversationReplyController(req, res) {
     return sendError(res, 400, "Please check the WhatsApp template values and try again.");
   }
 
+  if (
+    whatsappCategory &&
+    !["marketing", "utility", "authentication"].includes(whatsappCategory)
+  ) {
+    return sendError(res, 400, "Choose a valid WhatsApp template category.");
+  }
+
   if (idempotencyKey && idempotencyKey.length > 150) {
     return sendError(res, 400, "Please submit the reply again.");
   }
@@ -310,6 +320,7 @@ export async function sendConversationReplyController(req, res) {
       body: messageBody,
       templateKey: templateKey || null,
       templateComponents,
+      whatsappCategory: whatsappCategory || null,
       idempotencyKey,
     });
 

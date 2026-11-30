@@ -115,6 +115,7 @@ describe("sendBusinessConversationReply", () => {
       conversationId: 10,
       userId: 4,
       templateKey: "order_update",
+      whatsappCategory: "utility",
       templateComponents,
       subject: "Unexpected WhatsApp subject",
       idempotencyKey: "whatsapp-reply-001",
@@ -134,6 +135,7 @@ describe("sendBusinessConversationReply", () => {
 
     expect(metadata).toEqual({
       templateKey: "order_update",
+      whatsappCategory: "utility",
       templateComponents,
     });
 
@@ -144,7 +146,8 @@ describe("sendBusinessConversationReply", () => {
     expect(queueInsert[1][6]).toBeNull();
     expect(queueInsert[1][8]).toBe("order_update");
     expect(JSON.parse(queueInsert[1][9])).toEqual(templateComponents);
-    expect(queueInsert[1][10]).toBe("whatsapp-reply-001");
+    expect(queueInsert[1][10]).toBe("utility");
+    expect(queueInsert[1][11]).toBe("whatsapp-reply-001");
 
     expect(client.query.mock.calls.at(-1)[0]).toBe("COMMIT");
     expect(client.release).toHaveBeenCalledOnce();
@@ -156,6 +159,7 @@ describe("sendBusinessConversationReply", () => {
       conversationId: 10,
       userId: 4,
       templateKey: "order_confirmation",
+      whatsappCategory: "utility",
       templateComponents: [],
       idempotencyKey: "whatsapp-empty-template-001",
     });
@@ -168,6 +172,7 @@ describe("sendBusinessConversationReply", () => {
 
     expect(JSON.parse(timelineInsert[1][6])).toEqual({
       templateKey: "order_confirmation",
+      whatsappCategory: "utility",
       templateComponents: [],
     });
 
@@ -176,6 +181,7 @@ describe("sendBusinessConversationReply", () => {
     );
 
     expect(JSON.parse(queueInsert[1][9])).toEqual([]);
+    expect(queueInsert[1][10]).toBe("utility");
     expect(client.query.mock.calls.at(-1)[0]).toBe("COMMIT");
   });
 
@@ -186,6 +192,7 @@ describe("sendBusinessConversationReply", () => {
         conversationId: 10,
         userId: 4,
         templateKey: "order_update",
+        whatsappCategory: "utility",
         templateComponents: [{
           type: "body",
           parameters: [{
@@ -222,6 +229,7 @@ describe("sendBusinessConversationReply", () => {
         conversationId: 10,
         userId: 4,
         templateKey: "Order Update!",
+        whatsappCategory: "utility",
         templateComponents: [],
       }),
     ).rejects.toMatchObject({
@@ -268,6 +276,8 @@ describe("sendBusinessConversationReply", () => {
     expect(queueInsert[1][6]).toBeNull();
     expect(queueInsert[1][7]).toBe("Your order is ready.");
     expect(JSON.parse(queueInsert[1][9])).toEqual([]);
+    expect(queueInsert[1][10]).toBeNull();
+    expect(queueInsert[1][11]).toBe("sms-reply-001");
 
     expect(client.query.mock.calls.at(-1)[0]).toBe("COMMIT");
   });

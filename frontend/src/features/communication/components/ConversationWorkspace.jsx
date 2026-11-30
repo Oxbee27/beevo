@@ -54,6 +54,7 @@ export default function ConversationWorkspace() {
   const [replyBody, setReplyBody] = useState('')
   const [replySubject, setReplySubject] = useState('')
   const [replyTemplateKey, setReplyTemplateKey] = useState('')
+  const [replyWhatsappCategory, setReplyWhatsappCategory] = useState('utility')
   const [replySending, setReplySending] = useState(false)
   const [replyError, setReplyError] = useState('')
   const [replySuccess, setReplySuccess] = useState('')
@@ -168,6 +169,7 @@ export default function ConversationWorkspace() {
         body: replyBody,
         subject: replySubject,
         templateKey: replyTemplateKey,
+        whatsappCategory: replyWhatsappCategory,
       })
 
       if (preparedReply.error) {
@@ -182,6 +184,7 @@ export default function ConversationWorkspace() {
       setReplyBody('')
       setReplySubject('')
       setReplyTemplateKey('')
+      setReplyWhatsappCategory('utility')
       setReplySuccess('Your reply has been added to the delivery queue.')
 
       const [detail] = await Promise.all([
@@ -510,10 +513,26 @@ export default function ConversationWorkspace() {
                           )}
 
                           {channel === 'whatsapp' && (
-                            <label className="block">
-                              <span className="mb-1 block text-xs font-semibold text-inkberry/65">
-                                Approved WhatsApp template name
-                              </span>
+                            <>
+                              <label className="block">
+                                <span className="mb-1 block text-xs font-semibold text-inkberry/65">
+                                  WhatsApp template category
+                                </span>
+                                <select
+                                  required
+                                  value={replyWhatsappCategory}
+                                  onChange={(event) => setReplyWhatsappCategory(event.target.value)}
+                                  className="w-full rounded-lg border border-inkberry/15 px-3 py-2.5 text-sm text-inkberry outline-none focus:border-inkberry"
+                                >
+                                  <option value="utility">Utility</option>
+                                  <option value="marketing">Marketing</option>
+                                  <option value="authentication">Authentication</option>
+                                </select>
+                              </label>
+                              <label className="block">
+                                <span className="mb-1 block text-xs font-semibold text-inkberry/65">
+                                  Approved WhatsApp template name
+                                </span>
                               <input
                                 type="text"
                                 required
@@ -526,7 +545,8 @@ export default function ConversationWorkspace() {
                               <span className="mt-1 block text-xs text-inkberry/45">
                                 Enter the exact approved template name.
                               </span>
-                            </label>
+                              </label>
+                            </>
                           )}
 
                           <label className="block">

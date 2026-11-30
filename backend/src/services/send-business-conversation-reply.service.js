@@ -15,6 +15,7 @@ export async function sendBusinessConversationReply({
   body = "",
   templateKey = null,
   templateComponents = [],
+  whatsappCategory = null,
   idempotencyKey = randomUUID(),
 }) {
   const client = await pool.connect();
@@ -80,6 +81,10 @@ export async function sendBusinessConversationReply({
     }
 
     if (conversation.channel === "whatsapp") {
+      if (!["marketing", "utility", "authentication"].includes(whatsappCategory)) {
+        throw conflict("Choose the approved WhatsApp template category.");
+      }
+
       if (!templateKey || !/^[a-z0-9_]+$/.test(templateKey)) {
         throw conflict("Enter a valid approved WhatsApp template name.");
       }
@@ -184,7 +189,11 @@ export async function sendBusinessConversationReply({
         userId,
         JSON.stringify(
           conversation.channel === "whatsapp"
-            ? { templateKey, templateComponents: safeTemplateComponents }
+            ? {
+                templateKey,
+                whatsappCategory,
+                templateComponents: safeTemplateComponents,
+              }
             : {}
         ),
       ],
@@ -209,6 +218,7 @@ export async function sendBusinessConversationReply({
           body,
           template_key,
           template_components,
+          whatsapp_category,
           status,
           scheduled_for,
           next_attempt_at,
@@ -216,7 +226,7 @@ export async function sendBusinessConversationReply({
         )
         VALUES (
           $1, 'conversation', NULL, NULL, NULL, $2, $3, $4, $5,
-          $6, $7, $8, $9, $10::JSONB, 'pending', NOW(), NOW(), $11
+          $6, $7, $8, $9, $10::JSONB, $11, 'pending', NOW(), NOW(), $12
         )
         RETURNING
           id, status, channel, conversation_id,
@@ -233,6 +243,7 @@ export async function sendBusinessConversationReply({
         messageBody,
         templateKey,
         JSON.stringify(safeTemplateComponents),
+        conversation.channel === "whatsapp" ? whatsappCategory : null,
         idempotencyKey,
       ],
     );

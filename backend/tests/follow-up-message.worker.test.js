@@ -35,6 +35,7 @@ function createHarness({
       : "Thank you for your enquiry.",
     template_key: channel === "whatsapp" ? "hello_world" : null,
     template_components: templateComponents,
+    whatsapp_category: channel === "whatsapp" ? "utility" : null,
     attempt_count: 0,
     max_attempts: 5,
     status: "pending",
@@ -68,6 +69,19 @@ function createHarness({
       }
 
       // Communication billing SQL mocks.
+      if (normalized.startsWith("SELECT 'whatsapp'::VARCHAR AS channel")) {
+        return billingRateUnavailable
+          ? { rows: [], rowCount: 0 }
+          : {
+              rows: [{
+                channel: "whatsapp",
+                unit_name: "message",
+                rate_kobo: "1",
+              }],
+              rowCount: 1,
+            };
+      }
+
       if (normalized.startsWith("SELECT channel, unit_name, rate_kobo FROM communication_channel_rates")) {
         return billingRateUnavailable
           ? { rows: [], rowCount: 0 }
@@ -107,6 +121,7 @@ function createHarness({
           unit_count: values[5],
           unit_rate_kobo: values[6],
           amount_kobo: values[7],
+          rate_category: values[8],
           status: "reserved",
         };
 

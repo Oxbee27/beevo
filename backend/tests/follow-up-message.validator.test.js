@@ -17,16 +17,33 @@ describe("Follow-up message validation", () => {
     expect(result.success).toBe(true);
   });
 
-  it("accepts valid SMS and WhatsApp messages without a subject", () => {
-    for (const channel of ["sms", "whatsapp"]) {
-      const result = scheduleFollowUpMessageSchema.safeParse({
-        channel,
-        body: "Hello, we are following up.",
-        scheduledFor: "2030-01-01T10:00:00.000Z",
-      });
+  it("accepts valid SMS and categorized WhatsApp templates without a subject", () => {
+    const sms = scheduleFollowUpMessageSchema.safeParse({
+      channel: "sms",
+      body: "Hello, we are following up.",
+      scheduledFor: "2030-01-01T10:00:00.000Z",
+    });
+    expect(sms.success).toBe(true);
 
-      expect(result.success).toBe(true);
-    }
+    const whatsapp = scheduleFollowUpMessageSchema.safeParse({
+      channel: "whatsapp",
+      body: "",
+      templateKey: "order_update",
+      whatsappCategory: "utility",
+      templateComponents: [],
+      scheduledFor: "2030-01-01T10:00:00.000Z",
+    });
+    expect(whatsapp.success).toBe(true);
+  });
+
+  it("requires a category and approved template name for WhatsApp", () => {
+    const result = scheduleFollowUpMessageSchema.safeParse({
+      channel: "whatsapp",
+      body: "",
+      templateKey: "order_update",
+      scheduledFor: "2030-01-01T10:00:00.000Z",
+    });
+    expect(result.success).toBe(false);
   });
 
   it("requires a subject for email", () => {

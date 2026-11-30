@@ -83,21 +83,51 @@ export async function reserveCommunicationFunds(db, message) {
   try {
     await client.query("BEGIN");
 
-    const rateResult = await client.query(
-      `
-        SELECT channel, unit_name, rate_kobo
-        FROM communication_channel_rates
-        WHERE channel = $1
-          AND enabled = TRUE
-          AND rate_kobo IS NOT NULL
-        FOR SHARE
-      `,
-      [message.channel],
-    );
+    let rateResult;
+    let rateCategory = null;
+
+    if (message.channel === "whatsapp") {
+      rateCategory = message.whatsapp_category;
+
+      if (!["marketing", "utility", "authentication"].includes(rateCategory)) {
+        throw billingError(
+          "A valid WhatsApp template category is required before this message can be billed.",
+          "WHATSAPP_CATEGORY_REQUIRED",
+          400,
+        );
+      }
+
+      rateResult = await client.query(
+        `
+          SELECT
+            'whatsapp'::VARCHAR AS channel,
+            'message'::VARCHAR AS unit_name,
+            rate_kobo
+          FROM communication_whatsapp_category_rates
+          WHERE category = $1
+            AND enabled = TRUE
+            AND rate_kobo IS NOT NULL
+          FOR SHARE
+        `,
+        [rateCategory],
+      );
+    } else {
+      rateResult = await client.query(
+        `
+          SELECT channel, unit_name, rate_kobo
+          FROM communication_channel_rates
+          WHERE channel = $1
+            AND enabled = TRUE
+            AND rate_kobo IS NOT NULL
+          FOR SHARE
+        `,
+        [message.channel],
+      );
+    }
 
     if (rateResult.rowCount !== 1) {
       throw billingError(
-        "Communication billing is not configured for this channel. Please contact the business administrator.",
+        "Communication billing is not configured for this channel and category. Please contact the business administrator.",
         "COMMUNICATION_RATE_UNAVAILABLE",
         503,
       );
@@ -191,9 +221,10 @@ export async function reserveCommunicationFunds(db, message) {
           unit_count,
           unit_rate_kobo,
           amount_kobo,
+          rate_category,
           status
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'reserved')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'reserved')
         ON CONFLICT (business_id, message_id, attempt_number)
         DO NOTHING
         RETURNING id, amount_kobo, status
@@ -207,6 +238,7 @@ export async function reserveCommunicationFunds(db, message) {
         unitCount,
         unitRate.toString(),
         amount.toString(),
+        rateCategory,
       ],
     );
 
@@ -216,7 +248,7 @@ export async function reserveCommunicationFunds(db, message) {
       const existing = await client.query(
         `
           SELECT id, amount_kobo, status, channel, unit_count,
-                 unit_rate_kobo
+                 unit_rate_kobo, rate_category
           FROM wallet_reservations
           WHERE business_id = $1
             AND message_id = $2
@@ -236,6 +268,7 @@ export async function reserveCommunicationFunds(db, message) {
         !reservation ||
         reservation.status !== "reserved" ||
         reservation.channel !== message.channel ||
+        (reservation.rate_category ?? null) !== rateCategory ||
         Number(reservation.unit_count) !== unitCount ||
         BigInt(reservation.unit_rate_kobo) !== unitRate ||
         BigInt(reservation.amount_kobo) !== amount

@@ -32,6 +32,7 @@ export function buildConversationReplyPayload({
   body = '',
   subject = '',
   templateKey = '',
+  whatsappCategory = '',
 } = {}) {
   const normalizedChannel = String(channel || '').toLowerCase()
   const payload = { body: String(body).trim() }
@@ -42,6 +43,21 @@ export function buildConversationReplyPayload({
 
   if (normalizedChannel === 'whatsapp') {
     payload.templateKey = String(templateKey).trim()
+    payload.whatsappCategory = String(whatsappCategory).trim().toLowerCase()
+
+    if (!['marketing', 'utility', 'authentication'].includes(payload.whatsappCategory)) {
+      return {
+        payload: null,
+        error: 'Choose the WhatsApp template category.',
+      }
+    }
+
+    if (!/^[a-z0-9_]+$/.test(payload.templateKey)) {
+      return {
+        payload: null,
+        error: 'Enter a valid approved WhatsApp template name.',
+      }
+    }
 
     const parsedTemplate = parseWhatsAppTemplateBodyValues(body)
 

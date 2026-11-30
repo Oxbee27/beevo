@@ -254,3 +254,143 @@
     gap: 7px;
   }
 }
+
+.platform-pricing-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.platform-pricing-card {
+  padding: 20px;
+  border: 1px solid #eee8df;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.platform-pricing-heading,
+.platform-pricing-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.platform-pricing-heading > div,
+.platform-final-rate {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.platform-pricing-heading strong {
+  font-size: 15px;
+}
+
+.platform-pricing-heading small,
+.platform-pricing-fields label span,
+.platform-final-rate span {
+  color: #77736b;
+  font-size: 12px;
+}
+
+.platform-enabled-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #55534c;
+  font-size: 13px;
+}
+
+.platform-pricing-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.platform-pricing-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.platform-pricing-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid #dcd5ca;
+  border-radius: 8px;
+  background: #fff;
+  color: #292923;
+  font: inherit;
+}
+
+.platform-final-rate {
+  justify-content: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f5f0e9;
+}
+
+.platform-final-rate strong {
+  font-size: 19px;
+}
+
+.platform-pricing-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.platform-save-button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 16px;
+  background: #292923;
+  color: #fffdfa;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.platform-save-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.platform-pricing-notice {
+  margin-top: 14px;
+  color: #426b4c;
+  font-size: 13px;
+}
+
+.platform-history-list {
+  margin-top: 14px;
+  border-top: 1px solid #eee8df;
+}
+
+.platform-history-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eee8df;
+  font-size: 13px;
+}
+
+.platform-history-list span,
+.platform-empty {
+  color: #77736b;
+}
+
+@media (max-width: 760px) {
+  .platform-pricing-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .platform-history-list > div {
+    flex-direction: column;
+    gap: 5px;
+  }
+}
