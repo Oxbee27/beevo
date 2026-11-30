@@ -16,9 +16,11 @@ export async function apiRequest(path, options = {}) {
       credentials: "include",
     });
   } catch {
-    throw new Error(
+    const error = new Error(
       "Unable to connect to Beevo. Please check your internet connection and try again.",
     );
+    error.code = "NETWORK_ERROR";
+    throw error;
   }
 
   const result = await response.json().catch(() => ({}));

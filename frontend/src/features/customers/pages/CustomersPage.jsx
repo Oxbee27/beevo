@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext.jsx'
+import {
+  getPendingCustomers,
+  savePendingCustomer,
+  syncPendingCustomers,
+} from '../services/offline-customer-queue.service.js'
 import {
   createCustomer,
   getCustomers,
@@ -24,7 +30,7 @@ function getInitials(name = '') {
     .join('')
 }
 
-function AddCustomerDialog({ onClose, onCreated }) {
+function AddCustomerDialog({ onClose, onCreated, businessId }) {
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -57,15 +63,40 @@ function AddCustomerDialog({ onClose, onCreated }) {
 
     setSaving(true)
 
-    try {
-      await createCustomer({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        notes: form.notes.trim(),
-      })
+    const customerData = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      notes: form.notes.trim(),
+    }
+    const clientRequestId = crypto.randomUUID()
 
-      await onCreated()
+    try {
+      let queued = false
+
+      if (!navigator.onLine) {
+        await savePendingCustomer({
+          businessId,
+          data: customerData,
+          clientRequestId,
+        })
+        queued = true
+      } else {
+        try {
+          await createCustomer({ ...customerData, clientRequestId })
+        } catch (err) {
+          if (err.code !== 'NETWORK_ERROR') throw err
+
+          await savePendingCustomer({
+            businessId,
+            data: customerData,
+            clientRequestId,
+          })
+          queued = true
+        }
+      }
+
+      await onCreated({ queued })
       onClose()
     } catch (err) {
       setError(err.message || 'We could not save this customer. Please try again.')
@@ -210,25 +241,100 @@ function AddCustomerDialog({ onClose, onCreated }) {
 }
 
 export default function CustomersPage() {
+  const { user } = useAuth()
   const [customers, setCustomers] = useState([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showAddDialog, setShowAddDialog] = useState(false)
+  const [notice, setNotice] = useState('')
 
-  const loadCustomers = useCallback(async () => {
-    try {
-      const data = await getCustomers()
-      setCustomers(data)
-    } catch (err) {
-      setError(err.message || 'We could not load your customers. Please try again.')
-    } finally {
+  const loadCustomers = useCallback(async ({ queued = false } = {}) => {
+    setError('')
+    let serverCustomers = []
+    let serverError = null
+    let syncError = null
+    let pending = []
+    let synced = 0
+
+    if (!user?.businessId) {
+      setError('We could not identify your business workspace. Please refresh and try again.')
       setLoading(false)
+      return
     }
-  }, [])
+
+    try {
+      serverCustomers = await getCustomers()
+    } catch (err) {
+      serverError = err
+    }
+
+    try {
+      pending = await getPendingCustomers(user.businessId)
+
+      if (navigator.onLine && pending.length > 0) {
+        synced = await syncPendingCustomers(user.businessId, createCustomer)
+      }
+    } catch (err) {
+      syncError = err
+    } finally {
+      try {
+        pending = await getPendingCustomers(user.businessId)
+      } catch (err) {
+        syncError = syncError || err
+      }
+    }
+
+    if (synced > 0) {
+      try {
+        serverCustomers = await getCustomers()
+      } catch (err) {
+        serverError = err
+      }
+    }
+
+    setCustomers([
+      ...serverCustomers,
+      ...pending.map((record) => ({
+        id: `offline-${record.localId}`,
+        name: record.data.name,
+        email: record.data.email,
+        phone: record.data.phone,
+        created_at: record.createdAt,
+        syncStatus: 'pending',
+      })),
+    ])
+
+    if (syncError && syncError.code !== 'NETWORK_ERROR') {
+      setError(syncError.message || 'We could not sync pending customers.')
+    } else if (serverError) {
+      setError(
+        pending.length
+          ? 'You are offline. Your saved customers are kept on this device and will sync when you reconnect.'
+          : serverError.message || 'We could not load your customers. Please try again.'
+      )
+    }
+
+    if (queued && pending.length > 0) {
+      setNotice('Customer saved on this device. It will sync when you reconnect.')
+    } else if (queued && synced > 0) {
+      setNotice('Customer saved and synced successfully.')
+    } else if (pending.length === 0) {
+      setNotice('')
+    }
+
+    setLoading(false)
+  }, [user?.businessId])
 
   useEffect(() => {
-    void Promise.resolve().then(loadCustomers)
+    void loadCustomers()
+
+    const handleOnline = () => {
+      void loadCustomers()
+    }
+
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
   }, [loadCustomers])
 
   const filteredCustomers = useMemo(() => {
@@ -311,6 +417,12 @@ export default function CustomersPage() {
           </button>
         </div>
 
+        {notice && (
+          <p role="status" className="mx-5 mt-4 rounded-lg bg-peach-sand/60 px-4 py-3 text-sm text-inkberry sm:mx-6">
+            {notice}
+          </p>
+        )}
+
         {error && (
           <div className="m-5 rounded-lg bg-peach-sand/60 p-4 sm:m-6">
             <p role="alert" className="text-sm text-inkberry">{error}</p>
@@ -328,7 +440,7 @@ export default function CustomersPage() {
           <div className="px-6 py-16 text-center">
             <p className="text-sm text-inkberry/55">Loading your customers...</p>
           </div>
-        ) : !error && filteredCustomers.length === 0 ? (
+        ) : filteredCustomers.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-peach-sand/60 text-xl text-inkberry">
               ♧
@@ -351,7 +463,7 @@ export default function CustomersPage() {
               </button>
             )}
           </div>
-        ) : !error && (
+        ) : (
           <>
             <div className="divide-y divide-inkberry/10 md:hidden">
               {filteredCustomers.map((customer) => (
@@ -360,9 +472,20 @@ export default function CustomersPage() {
                     {getInitials(customer.name)}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <Link to={`/customers/${customer.id}`} className="block break-words text-sm font-semibold text-inkberry hover:underline">
-                      {customer.name}
-                    </Link>
+                    {customer.syncStatus === 'pending' ? (
+                      <div>
+                        <span className="block break-words text-sm font-semibold text-inkberry">
+                          {customer.name}
+                        </span>
+                        <span className="mt-1 inline-block rounded-full bg-peach-sand px-2 py-1 text-xs font-medium text-inkberry">
+                          Pending sync
+                        </span>
+                      </div>
+                    ) : (
+                      <Link to={`/customers/${customer.id}`} className="block break-words text-sm font-semibold text-inkberry hover:underline">
+                        {customer.name}
+                      </Link>
+                    )}
                     <p className="mt-1 break-all text-xs text-inkberry/60">{customer.email || 'No email provided'}</p>
                     <p className="mt-1 text-xs text-inkberry/60">{customer.phone || 'No phone number'}</p>
                     <p className="mt-2 text-xs text-inkberry/45">Added {formatDate(customer.created_at)}</p>
@@ -389,9 +512,18 @@ export default function CustomersPage() {
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-peach-sand text-xs font-semibold text-inkberry">
                             {getInitials(customer.name)}
                           </div>
-                          <Link to={`/customers/${customer.id}`} className="text-sm font-medium text-inkberry hover:underline hover:underline-offset-4">
-                            {customer.name}
-                          </Link>
+                          {customer.syncStatus === 'pending' ? (
+                            <div>
+                              <span className="text-sm font-medium text-inkberry">{customer.name}</span>
+                              <span className="mt-1 block text-xs font-medium text-inkberry/55">
+                                Pending sync
+                              </span>
+                            </div>
+                          ) : (
+                            <Link to={`/customers/${customer.id}`} className="text-sm font-medium text-inkberry hover:underline hover:underline-offset-4">
+                              {customer.name}
+                            </Link>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-sm text-inkberry/65">{customer.phone || '—'}</td>
@@ -410,6 +542,7 @@ export default function CustomersPage() {
         <AddCustomerDialog
           onClose={() => setShowAddDialog(false)}
           onCreated={loadCustomers}
+          businessId={user.businessId}
         />
       )}
     </div>

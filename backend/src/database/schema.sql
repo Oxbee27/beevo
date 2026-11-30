@@ -32,9 +32,17 @@ CREATE TABLE IF NOT EXISTS customers (
     email VARCHAR(255),
     phone VARCHAR(30),
     notes TEXT,
+    client_request_id UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE customers
+    ADD COLUMN IF NOT EXISTS client_request_id UUID;
+
+CREATE UNIQUE INDEX IF NOT EXISTS customers_business_client_request_uidx
+  ON customers (business_id, client_request_id)
+  WHERE client_request_id IS NOT NULL;
 
 -- 4. Customer enquiries and potential sales
 CREATE TABLE IF NOT EXISTS enquiries (

@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 export const createCustomerSchema = z
@@ -14,5 +13,6 @@ export const createCustomerSchema = z
       .or(z.literal("")),
     phone: z.string().trim().max(30).optional(),
     notes: z.string().trim().max(2000).optional(),
+    clientRequestId: z.string().uuid().optional(),
   })
   .strict();
