@@ -143,7 +143,7 @@ function WalletPage() {
 
         setNotice(
           result.alreadyCredited
-            ? 'This payment has already been credited to your wallet.'
+            ? ''
             : 'Payment verified. Your wallet has been funded successfully.',
         )
 

@@ -296,6 +296,9 @@ export default function CustomersPage() {
             <p className="mt-1 text-xs text-inkberry/50">
               {loading ? 'Loading customers...' : `${filteredCustomers.length} customer${filteredCustomers.length === 1 ? '' : 's'} shown`}
             </p>
+            <p className="mt-1 text-xs text-inkberry/55">
+              Select a customer to view their profile and details.
+            </p>
           </div>
 
           <button

@@ -110,7 +110,7 @@ export default function RegisterPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-warm-ivory px-5 py-12">
-      <div className="w-full max-w-lg">
+      <div className="my-auto w-full max-w-lg">
         <Link to="/login" className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight text-inkberry">
           beevo<span className="text-inkberry/50">.</span>
         </Link>
