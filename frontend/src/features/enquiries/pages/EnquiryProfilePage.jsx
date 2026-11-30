@@ -135,7 +135,7 @@ export default function EnquiryProfilePage() {
     setError('')
     try {
       await deleteEnquiry(id)
-      navigate('/enquiries', {
+      navigate('/app/enquiries', {
         state: { message: 'Enquiry deleted successfully.' },
       })
       return true
@@ -153,7 +153,7 @@ export default function EnquiryProfilePage() {
   if (!enquiry) {
     return (
       <div className="space-y-4">
-        <Link to="/enquiries" className="text-sm font-semibold text-inkberry underline">
+        <Link to="/app/enquiries" className="text-sm font-semibold text-inkberry underline">
           Back to enquiries
         </Link>
         <p className="rounded-xl bg-peach-sand/40 p-4 text-sm text-inkberry">
@@ -166,7 +166,7 @@ export default function EnquiryProfilePage() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-10 sm:space-y-6">
       <div>
-        <Link to="/enquiries" className="text-sm font-medium text-inkberry/60 hover:text-inkberry">
+        <Link to="/app/enquiries" className="text-sm font-medium text-inkberry/60 hover:text-inkberry">
           ← Back to enquiries
         </Link>
 

@@ -201,7 +201,7 @@ export default function FollowUpProfilePage() {
         <p role="alert" className="rounded-xl bg-peach-sand/50 p-4 text-sm text-inkberry">
           {error || 'This follow-up could not be found.'}
         </p>
-        <Link to="/follow-ups" className="text-sm font-semibold text-inkberry underline">
+        <Link to="/app/follow-ups" className="text-sm font-semibold text-inkberry underline">
           Back to follow-ups
         </Link>
       </section>
@@ -211,7 +211,7 @@ export default function FollowUpProfilePage() {
   return (
     <section className="w-full min-w-0 space-y-5 pb-10 sm:space-y-6">
       <div>
-        <Link to="/follow-ups" className="text-sm font-medium text-inkberry/60 hover:text-inkberry">
+        <Link to="/app/follow-ups" className="text-sm font-medium text-inkberry/60 hover:text-inkberry">
           ← Back to follow-ups
         </Link>
         <div className="mt-4 flex flex-wrap items-center gap-3">

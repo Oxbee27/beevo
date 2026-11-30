@@ -157,7 +157,7 @@ function WalletPage() {
         setNotice('')
       } finally {
         if (active) {
-          navigate('/wallet', { replace: true })
+          navigate('/app/wallet', { replace: true })
         }
       }
     }

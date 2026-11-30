@@ -87,7 +87,7 @@ export default function DashboardPage() {
         </div>
 
         <Link
-          to="/customers"
+          to="/app/customers"
           className="inline-flex w-fit items-center justify-center rounded-lg bg-warm-ivory px-5 py-3 text-sm font-semibold text-inkberry hover:bg-inkberry/90 hover:text-white"
         >
           Add customer
@@ -142,7 +142,7 @@ export default function DashboardPage() {
               </p>
             </div>
             <Link
-              to="/enquiries"
+              to="/app/enquiries"
               className="shrink-0 text-xs font-semibold text-inkberry underline underline-offset-4 sm:text-sm"
             >
               View all
@@ -231,7 +231,7 @@ export default function DashboardPage() {
           )}
 
           <Link
-            to="/follow-ups"
+            to="/app/follow-ups"
             className="mt-3 inline-block text-sm font-semibold text-inkberry underline underline-offset-4"
           >
             View all follow-ups

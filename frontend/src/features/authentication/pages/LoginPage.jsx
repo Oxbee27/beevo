@@ -32,7 +32,7 @@ export default function LoginPage() {
 
     try {
       await googleLogin(response.credential)
-      const destination = location.state?.from?.pathname || '/'
+      const destination = location.state?.from?.pathname || '/app'
       navigate(destination, { replace: true })
     } catch (err) {
       setError(err.message || 'Google sign-in failed. Please try again.')
@@ -58,7 +58,7 @@ export default function LoginPage() {
         password: form.password,
       })
 
-      const destination = location.state?.from?.pathname || '/'
+      const destination = location.state?.from?.pathname || '/app'
       navigate(destination, { replace: true })
     } catch (err) {
       setError(err.message || 'We could not sign you in. Please try again.')

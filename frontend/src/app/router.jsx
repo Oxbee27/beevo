@@ -13,12 +13,14 @@ import CommunicationPage from '../features/communication/pages/CommunicationPage
 import BusinessCommunicationSettingsPage from '../features/communication/pages/BusinessCommunicationSettingsPage.jsx'
 import WalletPage from '../features/wallet/pages/WalletPage.jsx'
 import PlatformPage from '../features/platform/pages/PlatformPage.jsx'
+import LandingPage from '../features/landing/pages/LandingPage.jsx'
 import LoginPage from '../features/authentication/pages/LoginPage.jsx'
 import RegisterPage from '../features/authentication/pages/RegisterPage.jsx'
 import ProtectedRoute from '../routes/ProtectedRoute.jsx'
 import PublicOnlyRoute from '../routes/PublicOnlyRoute.jsx'
 
 export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
   {
     element: <PublicOnlyRoute />,
     children: [
@@ -31,7 +33,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/platform', element: <PlatformPage /> },
       {
-        path: '/',
+        path: '/app',
         element: <App />,
         children: [
           { index: true, element: <DashboardPage /> },
@@ -44,7 +46,7 @@ export const router = createBrowserRouter([
           { path: 'team', element: <TeamPage /> },
           { path: 'products', element: <ProductsPage /> },
           { path: 'communication', element: <CommunicationPage /> },
-      { path: 'communication/settings', element: <BusinessCommunicationSettingsPage /> },
+          { path: 'communication/settings', element: <BusinessCommunicationSettingsPage /> },
           { path: 'wallet', element: <WalletPage /> },
         ],
       },

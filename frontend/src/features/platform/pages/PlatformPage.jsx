@@ -146,7 +146,7 @@ function PlatformPage() {
             This area is reserved for authorized Beevo platform administrators.
             Your business account remains unchanged.
           </p>
-          <button type="button" onClick={() => navigate('/')}>Return to Beevo</button>
+          <button type="button" onClick={() => navigate('/app')}>Return to Beevo</button>
         </section>
       </main>
     )
@@ -170,7 +170,7 @@ function PlatformPage() {
           >
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
-          <button type="button" className="platform-secondary-button" onClick={() => navigate('/')}>
+          <button type="button" className="platform-secondary-button" onClick={() => navigate('/app')}>
             Business workspace
           </button>
         </div>

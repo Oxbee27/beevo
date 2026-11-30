@@ -250,7 +250,7 @@ export default function CustomerProfilePage() {
 
     try {
       await deleteCustomer(id)
-      navigate('/customers', {
+      navigate('/app/customers', {
         replace: true,
         state: { message: 'Customer deleted successfully.' },
       })
@@ -274,7 +274,7 @@ export default function CustomerProfilePage() {
     return (
       <div className="mx-auto max-w-3xl rounded-xl border border-inkberry/10 bg-white p-7">
         <p role="alert" className="text-sm text-inkberry">{error}</p>
-        <button onClick={() => navigate('/customers')} className="mt-5 text-sm font-semibold text-inkberry underline underline-offset-4">
+        <button onClick={() => navigate('/app/customers')} className="mt-5 text-sm font-semibold text-inkberry underline underline-offset-4">
           Back to customers
         </button>
       </div>
@@ -285,7 +285,7 @@ export default function CustomerProfilePage() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-10 sm:space-y-7">
-      <Link to="/customers" className="inline-flex text-sm font-medium text-inkberry/60 hover:text-inkberry">
+      <Link to="/app/customers" className="inline-flex text-sm font-medium text-inkberry/60 hover:text-inkberry">
         ← Back to customers
       </Link>
 

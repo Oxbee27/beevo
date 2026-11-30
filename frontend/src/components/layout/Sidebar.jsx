@@ -2,18 +2,18 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
 const primaryItems = [
-  { label: 'Home', path: '/', icon: '◫' },
-  { label: 'Customers', path: '/customers', icon: '♙' },
-  { label: 'Enquiries', path: '/enquiries', icon: '▤' },
-  { label: 'Follow-ups', path: '/follow-ups', icon: '◷' },
+  { label: 'Home', path: '/app', icon: '◫' },
+  { label: 'Customers', path: '/app/customers', icon: '♙' },
+  { label: 'Enquiries', path: '/app/enquiries', icon: '▤' },
+  { label: 'Follow-ups', path: '/app/follow-ups', icon: '◷' },
 ]
 
 const moreItems = [
-  { label: 'Communication', path: '/communication', icon: '✉' },
-  { label: 'Communication settings', path: '/communication/settings', icon: '⚙' },
-  { label: 'Products', path: '/products', icon: '▧' },
-  { label: 'Wallet', path: '/wallet', icon: '◈' },
-  { label: 'Team & roles', path: '/team', icon: '♧' },
+  { label: 'Communication', path: '/app/communication', icon: '✉' },
+  { label: 'Communication settings', path: '/app/communication/settings', icon: '⚙' },
+  { label: 'Products', path: '/app/products', icon: '▧' },
+  { label: 'Wallet', path: '/app/wallet', icon: '◈' },
+  { label: 'Team & roles', path: '/app/team', icon: '♧' },
 ]
 
 export default function BottomNavigation() {

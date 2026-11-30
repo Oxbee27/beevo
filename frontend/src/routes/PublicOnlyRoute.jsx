@@ -14,5 +14,5 @@ export default function PublicOnlyRoute() {
     )
   }
 
-  return isAuthenticated ? <Navigate to="/" replace /> : <Outlet />
+  return isAuthenticated ? <Navigate to="/app" replace /> : <Outlet />
 }
