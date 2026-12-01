@@ -1,25 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
+import ConfirmDialog from '../../../components/ui/ConfirmDialog.jsx'
 import {
   getBusinessCommunicationSettings,
   updateBusinessCommunicationSettings,
-  getBusinessEmailDomain,
-  createBusinessEmailDomain,
-  verifyBusinessEmailDomain,
   getWhatsAppConnectionStatus,
   disconnectWhatsAppConnection,
   createMetaWhatsAppSignupState,
   completeMetaWhatsAppEmbeddedSignup,
+  getBusinessGmailConnection,
+  createBusinessGmailAuthorization,
+  disconnectBusinessGmail,
 } from '../services/communication.service.js'
 import { loadMetaEmbeddedSignupSdk } from '../services/meta-embedded-signup.js'
 
 const emptySettings = {
-  email_sender_name: '',
-  email_sender_address: '',
-  email_reply_to: '',
   email_status: 'not_configured',
-  email_domain: null,
-  email_domain_records: [],
-  email_domain_provider_status: null,
   sms_sender_id: '',
   sms_status: 'not_configured',
   whatsapp_business_account_id: '',
@@ -53,6 +48,12 @@ const statusLabels = {
 
 function extractSettings(result) {
   return result?.data?.settings || result?.data || result?.settings || result || {}
+}
+
+function formatSyncTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString()
 }
 
 function Status({ value }) {
@@ -110,7 +111,11 @@ export default function BusinessCommunicationSettingsPage() {
   const [settings, setSettings] = useState(emptySettings)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [emailDomainAction, setEmailDomainAction] = useState('')
+  const [gmailConnection, setGmailConnection] = useState(null)
+  const [gmailLoading, setGmailLoading] = useState(true)
+  const [gmailConnecting, setGmailConnecting] = useState(false)
+  const [gmailDisconnecting, setGmailDisconnecting] = useState(false)
+  const [showGmailDisconnectConfirmation, setShowGmailDisconnectConfirmation] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [whatsappConnection, setWhatsappConnection] = useState(null)
@@ -147,12 +152,6 @@ export default function BusinessCommunicationSettingsPage() {
         if (active) {
           setSettings({ ...emptySettings, ...extractSettings(result) })
         }
-        try {
-          const domain = await getBusinessEmailDomain()
-          if (active) setSettings((current) => ({ ...current, ...domain }))
-        } catch {
-          // Keep saved settings available if Resend is temporarily unavailable.
-        }
       } catch (loadError) {
         if (active) {
           setError(loadError.message || 'Unable to load communication settings.')
@@ -163,6 +162,62 @@ export default function BusinessCommunicationSettingsPage() {
     }
 
     void loadSettings()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    async function loadGmailConnection() {
+      try {
+        const connection = await getBusinessGmailConnection()
+        if (active) setGmailConnection(connection)
+      } catch {
+        if (active) {
+          setGmailConnection({ connected: false, status: 'unavailable' })
+        }
+      } finally {
+        if (active) setGmailLoading(false)
+      }
+    }
+
+    const params = new URLSearchParams(window.location.search)
+    const gmailResult = params.get('gmail')
+
+    if (gmailResult === 'connected') {
+      setNotice(`Gmail connected successfully${params.get('email') ? `: ${params.get('email')}` : '.'}`)
+      void loadGmailConnection()
+      params.delete('gmail')
+      params.delete('email')
+      params.delete('reason')
+      const query = params.toString()
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+      )
+    } else if (gmailResult === 'error') {
+      setError(
+        params.get('reason') === 'authorization_denied'
+          ? 'Google authorization was cancelled. You can connect Gmail whenever you are ready.'
+          : 'Gmail could not be connected. Please try again.',
+      )
+      void loadGmailConnection()
+      params.delete('gmail')
+      params.delete('email')
+      params.delete('reason')
+      const query = params.toString()
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+      )
+    } else {
+      void loadGmailConnection()
+    }
+
     return () => {
       active = false
     }
@@ -499,9 +554,6 @@ export default function BusinessCommunicationSettingsPage() {
     setNotice('')
 
     const payload = {
-      email_sender_name: settings.email_sender_name.trim(),
-      email_sender_address: settings.email_sender_address.trim(),
-      email_reply_to: settings.email_reply_to.trim(),
       sms_sender_id: settings.sms_sender_id.trim(),
       whatsapp_business_account_id: settings.whatsapp_business_account_id.trim(),
       whatsapp_phone_number_id: settings.whatsapp_phone_number_id.trim(),
@@ -520,32 +572,38 @@ export default function BusinessCommunicationSettingsPage() {
     }
   }
 
-  async function handleEmailDomainAction(action) {
-    setEmailDomainAction(action)
+  async function handleGmailConnect() {
+    setGmailConnecting(true)
     setError('')
     setNotice('')
 
     try {
-      let result
-      if (action === 'create') result = await createBusinessEmailDomain()
-      else if (action === 'verify') result = await verifyBusinessEmailDomain()
-      else result = { data: await getBusinessEmailDomain() }
-
-      if (result.data) {
-        setSettings((current) => ({ ...current, ...result.data }))
+      const result = await createBusinessGmailAuthorization()
+      const authorizationUrl = result?.data?.authorizationUrl
+      if (!authorizationUrl) {
+        throw new Error('Google did not provide an authorization link. Please try again.')
       }
-      setNotice(
-        result.message ||
-          (action === 'create'
-            ? 'DNS records created. Add them to your domain provider.'
-            : action === 'verify'
-              ? 'Verification requested. DNS updates may take time to propagate.'
-              : 'Email domain status refreshed.')
-      )
-    } catch (actionError) {
-      setError(actionError.message || 'Unable to update email domain verification.')
+      window.location.assign(authorizationUrl)
+    } catch (connectError) {
+      setError(connectError.message || 'Unable to start Gmail connection.')
+      setGmailConnecting(false)
+    }
+  }
+
+  async function handleGmailDisconnect() {
+    setGmailDisconnecting(true)
+    setError('')
+    setNotice('')
+
+    try {
+      await disconnectBusinessGmail()
+      setGmailConnection({ connected: false, email: null })
+      setShowGmailDisconnectConfirmation(false)
+      setNotice('The business Gmail account has been disconnected.')
+    } catch (disconnectError) {
+      setError(disconnectError.message || 'Unable to disconnect Gmail. Please try again.')
     } finally {
-      setEmailDomainAction('')
+      setGmailDisconnecting(false)
     }
   }
 
@@ -604,89 +662,93 @@ export default function BusinessCommunicationSettingsPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <ChannelSection
           title="Email"
-          description="Use an email address your business already owns. Beevo uses Resend to send customer emails from that address after domain verification."
-          status={settings.email_status}
+          description="Connect the email account your business already uses. Beevo will use this mailbox to send and receive customer emails."
+          status={
+            gmailLoading
+              ? 'pending'
+              : gmailConnection?.connected
+                ? 'connected'
+                : gmailConnection?.status === 'unavailable'
+                  ? 'unavailable'
+                  : 'not_configured'
+          }
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Sender name" name="email_sender_name" value={settings.email_sender_name} onChange={handleChange} placeholder="Your business name" />
-            <Field label="Existing business email address" name="email_sender_address" type="email" value={settings.email_sender_address} onChange={handleChange} placeholder="hello@yourbusiness.com" />
-            <div className="sm:col-span-2">
-              <Field label="Reply-to email (optional)" name="email_reply_to" type="email" value={settings.email_reply_to} onChange={handleChange} placeholder="support@yourbusiness.com" help="Use an inbox your business can access so you can receive customer replies." />
-            </div>
-          </div>
-
           <div className="space-y-4 rounded-xl border border-inkberry/10 bg-warm-ivory p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-inkberry">Sender domain verification</h3>
-                <p className="mt-1 text-sm leading-5 text-inkberry/60">
-                  Resend verifies the domain in your email address. You do not need a new email address or to connect your mailbox to Beevo.
-                </p>
-              </div>
-              <Status value={settings.email_domain_provider_status || settings.email_status} />
-            </div>
-
-            {settings.email_domain ? (
+            {gmailConnection?.connected ? (
               <>
-                <p className="text-sm text-inkberry">
-                  Domain: <span className="font-semibold">{settings.email_domain}</span>
-                </p>
-                {settings.email_domain_records?.length ? (
-                  <div className="space-y-3">
-                    <p className="text-xs leading-5 text-inkberry/60">
-                      Add these DNS records at your domain provider. Preserve each value exactly.
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-inkberry/50">
+                    Connected business mailbox
+                  </p>
+                  <p className="mt-1 break-all text-base font-semibold text-inkberry">
+                    {gmailConnection.email}
+                  </p>
+                  <p className="mt-2 text-sm leading-5 text-inkberry/60">
+                    Beevo uses this mailbox to send customer emails and check for new inbox messages about once a minute.
+                  </p>
+                  {gmailConnection.lastSyncError ? (
+                    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                      <p className="text-sm font-semibold text-amber-800">Inbox sync needs attention</p>
+                      <p className="mt-1 text-sm leading-5 text-amber-800">{gmailConnection.lastSyncError}</p>
+                      {gmailConnection.lastSyncError.toLowerCase().includes('history cursor') && (
+                        <p className="mt-2 text-sm leading-5 text-amber-800">
+                          Reconnecting resumes from the current inbox position. Messages received during the interruption are not automatically imported.
+                        </p>
+                      )}
+                    </div>
+                  ) : gmailConnection.lastSyncAt ? (
+                    <p className="mt-2 text-sm text-inkberry/60">
+                      Last inbox sync: {formatSyncTime(gmailConnection.lastSyncAt) || 'Time unavailable'}
                     </p>
-                    {settings.email_domain_records.map((record, index) => (
-                      <div key={`${record.type || 'record'}-${record.name || index}-${index}`}
-                        className="space-y-2 rounded-lg border border-inkberry/10 bg-white p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wide text-inkberry/60">
-                            {record.record || record.type || 'DNS record'}
-                          </span>
-                          <Status value={record.status} />
-                        </div>
-                        <div className="grid gap-2 text-sm">
-                          <div><span className="text-xs text-inkberry/50">Type</span>
-                            <p className="font-semibold text-inkberry">{record.type || '—'}</p></div>
-                          <div><span className="text-xs text-inkberry/50">Name / Host</span>
-                            <p className="break-all font-mono text-xs text-inkberry">{record.name || '—'}</p></div>
-                          <div><span className="text-xs text-inkberry/50">Value</span>
-                            <p className="break-all font-mono text-xs leading-5 text-inkberry">{record.value || '—'}</p></div>
-                          {record.ttl && <div><span className="text-xs text-inkberry/50">TTL</span>
-                            <p className="text-xs text-inkberry">{record.ttl}</p></div>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-inkberry/60">No DNS records are available yet. Refresh the domain status shortly.</p>
-                )}
-
-                {settings.email_status !== 'verified' && (
-                  <button type="button" onClick={() => handleEmailDomainAction('verify')}
-                    disabled={Boolean(emailDomainAction)}
-                    className="min-h-11 rounded-xl bg-inkberry px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-                    {emailDomainAction === 'verify' ? 'Requesting verification…' : 'Verify domain'}
+                  ) : (
+                    <p className="mt-2 text-sm text-inkberry/60">
+                      Inbox sync will begin shortly. Beevo checks for new messages about once a minute.
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={handleGmailConnect}
+                    disabled={gmailConnecting || gmailLoading}
+                    className="min-h-11 rounded-xl border border-inkberry/20 bg-white px-4 py-2.5 text-sm font-semibold text-inkberry disabled:opacity-50"
+                  >
+                    {gmailConnecting ? 'Opening Google…' : 'Reconnect Gmail'}
                   </button>
-                )}
-                <button type="button" onClick={() => handleEmailDomainAction('refresh')}
-                  disabled={Boolean(emailDomainAction)}
-                  className="min-h-10 rounded-xl border border-inkberry/15 px-4 py-2 text-sm font-semibold text-inkberry disabled:opacity-50">
-                  {emailDomainAction === 'refresh' ? 'Refreshing…' : 'Refresh domain status'}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowGmailDisconnectConfirmation(true)}
+                    disabled={gmailDisconnecting}
+                    className="min-h-11 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-50"
+                  >
+                    Disconnect
+                  </button>
+                </div>
               </>
             ) : (
-              <div className="space-y-2">
-                <p className="text-sm text-inkberry/60">
-                  Save your sender name and email address first. Then create DNS records and add them at your domain provider.
-                </p>
-                <button type="button" onClick={() => handleEmailDomainAction('create')}
-                  disabled={Boolean(emailDomainAction) || saving ||
-                    !settings.email_sender_name.trim() || !settings.email_sender_address.trim()}
-                  className="min-h-11 rounded-xl border border-inkberry/20 bg-white px-4 py-2.5 text-sm font-semibold text-inkberry disabled:opacity-50">
-                  {emailDomainAction === 'create' ? 'Creating DNS records…' : 'Create DNS records'}
+              <>
+                <div>
+                  <h3 className="text-sm font-semibold text-inkberry">
+                    Connect your business email
+                  </h3>
+                  <p className="mt-1 text-sm leading-5 text-inkberry/60">
+                    Use your existing Gmail account. You do not need to buy a domain, change your email address, or add DNS records. Google will ask you to authorize Beevo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGmailConnect}
+                  disabled={gmailConnecting || gmailLoading}
+                  className="min-h-11 rounded-xl bg-inkberry px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {gmailConnecting ? 'Opening Google…' : 'Connect Gmail'}
                 </button>
-              </div>
+              </>
+            )}
+            {gmailConnection?.status === 'unavailable' && (
+              <p className="text-sm leading-5 text-amber-700">
+                Gmail connection status is temporarily unavailable. Refresh the page and try again.
+              </p>
             )}
           </div>
         </ChannelSection>
@@ -903,9 +965,8 @@ export default function BusinessCommunicationSettingsPage() {
         </ChannelSection>
 
         <div className="rounded-xl border border-inkberry/10 bg-warm-ivory px-4 py-3 text-xs leading-5 text-inkberry/60">
-          These fields store sender identities and account identifiers only. Do not enter API keys,
-          access tokens, passwords or other provider secrets here. Channel statuses are controlled
-          by Beevo's verification process, not by this form.
+          Gmail authorization is managed securely through Google. Do not enter passwords, API keys
+          or access tokens into Beevo's settings. SMS and WhatsApp identifiers are saved separately.
         </div>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -918,6 +979,16 @@ export default function BusinessCommunicationSettingsPage() {
           </button>
         </div>
       </form>
+      {showGmailDisconnectConfirmation && (
+        <ConfirmDialog
+          title="Disconnect business Gmail?"
+          message="Beevo will no longer be able to use this mailbox for business email. Existing conversations will remain in your workspace."
+          confirmLabel="Disconnect Gmail"
+          loading={gmailDisconnecting}
+          onCancel={() => setShowGmailDisconnectConfirmation(false)}
+          onConfirm={handleGmailDisconnect}
+        />
+      )}
     </div>
   )
 }

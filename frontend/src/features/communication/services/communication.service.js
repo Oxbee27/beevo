@@ -128,6 +128,19 @@ export async function verifyBusinessEmailDomain() {
 }
 
 
+export async function getBusinessGmailConnection() {
+  const result = await apiRequest('/communications/gmail-connection')
+  return result.data
+}
+
+export async function createBusinessGmailAuthorization() {
+  return apiRequest('/communications/gmail-connection', { method: 'POST' })
+}
+
+export async function disconnectBusinessGmail() {
+  return apiRequest('/communications/gmail-connection', { method: 'DELETE' })
+}
+
 export async function getWhatsAppConnectionStatus() {
   const result = await apiRequest('/communications/whatsapp-connection')
   return result.data

@@ -3,6 +3,7 @@ import { runAutomationCycle } from "./automation-cycle.js";
 export function startAutomationWorker({
   processDueRestockCampaigns,
   processDueFollowUpMessages,
+  processDueBusinessGmailSyncs,
   pollInterval,
   batchSize,
   restockBatchSize,
@@ -32,6 +33,7 @@ export function startAutomationWorker({
           await runAutomationCycle({
             processDueRestockCampaigns,
             processDueFollowUpMessages,
+            processDueBusinessGmailSyncs,
             restockBatchSize,
             batchSize,
             onRestockSuccess: (result) => {
@@ -55,6 +57,14 @@ export function startAutomationWorker({
                 "Beevo message worker cycle failed:",
                 error.message,
               );
+            },
+            onGmailSyncSuccess: (result) => {
+              if (result.connections > 0) {
+                logger.log("Beevo Gmail sync cycle:", result);
+              }
+            },
+            onGmailSyncError: (error) => {
+              logger.error("Beevo Gmail sync cycle failed:", error.message);
             },
           });
         } catch (error) {

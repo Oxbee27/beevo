@@ -19,6 +19,12 @@ import {
   completeMetaWhatsAppEmbeddedSignupController,
 } from "../controllers/meta-whatsapp-embedded-signup.controller.js";
 import { requirePermission } from "../middleware/require-permission.middleware.js";
+import {
+  createBusinessGmailAuthorizationController,
+  getBusinessGmailConnectionController,
+  disconnectBusinessGmailController,
+} from "../controllers/business-gmail-connection.controller.js";
+
 
 import {
   getCommunicationChannelsController,
@@ -46,6 +52,24 @@ router.patch(
   "/business-settings",
   requireOwner,
   updateBusinessCommunicationSettingsController,
+);
+
+router.get(
+  "/gmail-connection",
+  requireOwner,
+  getBusinessGmailConnectionController,
+);
+
+router.post(
+  "/gmail-connection",
+  requireOwner,
+  createBusinessGmailAuthorizationController,
+);
+
+router.delete(
+  "/gmail-connection",
+  requireOwner,
+  disconnectBusinessGmailController,
 );
 
 router.get(

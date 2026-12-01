@@ -52,6 +52,62 @@ describe("Production environment validation", () => {
     ).not.toThrow();
   });
 
+  it("does not require Gmail configuration before a business connects", () => {
+    expect(() =>
+      validateProductionEnvironment(VALID_PRODUCTION_ENV),
+    ).not.toThrow();
+  });
+
+  it("accepts complete Gmail OAuth configuration", () => {
+    expect(() =>
+      validateProductionEnvironment({
+        ...VALID_PRODUCTION_ENV,
+        GOOGLE_OAUTH_CLIENT_ID: "google-client-id",
+        GOOGLE_OAUTH_CLIENT_SECRET: "google-client-secret",
+        GOOGLE_OAUTH_REDIRECT_URI:
+          "https://beevo.onrender.com/communications/gmail/callback",
+        GMAIL_TOKEN_ENCRYPTION_KEY: "0123456789abcdef".repeat(4),
+      }),
+    ).not.toThrow();
+  });
+
+  it("rejects partial Gmail OAuth configuration", () => {
+    expect(() =>
+      validateProductionEnvironment({
+        ...VALID_PRODUCTION_ENV,
+        GOOGLE_OAUTH_CLIENT_ID: "google-client-id",
+      }),
+    ).toThrow("GOOGLE_OAUTH_CLIENT_SECRET is required when Gmail integration is configured");
+  });
+
+  it("rejects an invalid Gmail encryption key", () => {
+    expect(() =>
+      validateProductionEnvironment({
+        ...VALID_PRODUCTION_ENV,
+        GOOGLE_OAUTH_CLIENT_ID: "google-client-id",
+        GOOGLE_OAUTH_CLIENT_SECRET: "google-client-secret",
+        GOOGLE_OAUTH_REDIRECT_URI:
+          "https://beevo.onrender.com/communications/gmail/callback",
+        GMAIL_TOKEN_ENCRYPTION_KEY: "invalid-key",
+      }),
+    ).toThrow(
+      "GMAIL_TOKEN_ENCRYPTION_KEY must contain exactly 64 hexadecimal characters",
+    );
+  });
+
+  it("rejects an insecure Gmail redirect URI in production", () => {
+    expect(() =>
+      validateProductionEnvironment({
+        ...VALID_PRODUCTION_ENV,
+        GOOGLE_OAUTH_CLIENT_ID: "google-client-id",
+        GOOGLE_OAUTH_CLIENT_SECRET: "google-client-secret",
+        GOOGLE_OAUTH_REDIRECT_URI:
+          "http://beevo.onrender.com/communications/gmail/callback",
+        GMAIL_TOKEN_ENCRYPTION_KEY: "0123456789abcdef".repeat(4),
+      }),
+    ).toThrow("GOOGLE_OAUTH_REDIRECT_URI must use HTTPS in production");
+  });
+
   it("does not require the WhatsApp encryption key before a business connects", () => {
     expect(() =>
       validateProductionEnvironment(VALID_PRODUCTION_ENV),

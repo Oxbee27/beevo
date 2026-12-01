@@ -568,8 +568,8 @@ describe("Beevo scheduled-message worker", () => {
     const { db, state } = createHarness();
 
     const sendEmail = vi.fn().mockResolvedValue({
-      provider: "resend",
-      providerMessageId: "resend-test-101",
+      provider: "gmail",
+      providerMessageId: "gmail-test-101",
     });
 
     const result = await processDueFollowUpMessages({
@@ -580,12 +580,10 @@ describe("Beevo scheduled-message worker", () => {
 
     expect(sendEmail).toHaveBeenCalledOnce();
     expect(sendEmail).toHaveBeenCalledWith({
+      businessId: "7",
       to: "customer@example.com",
       subject: "Checking in",
       body: "Thank you for your enquiry.",
-      senderName: "Beevo Store",
-      senderAddress: "hello@example.com",
-      replyTo: "support@example.com",
     });
 
     expect(result).toEqual({
@@ -594,7 +592,8 @@ describe("Beevo scheduled-message worker", () => {
     });
 
     expect(state.message.status).toBe("sent");
-    expect(state.message.provider_message_id).toBe("resend-test-101");
+    expect(state.message.provider).toBe("gmail");
+    expect(state.message.provider_message_id).toBe("gmail-test-101");
     expect(state.attemptStatus).toBe("sent");
     expect(state.billingReservation.status).toBe("captured");
     expect(
@@ -602,38 +601,6 @@ describe("Beevo scheduled-message worker", () => {
         query.startsWith("INSERT INTO wallet_transactions")
       ),
     ).toBe(true);
-  });
-
-  it.each([
-    ["missing sender profile", null],
-    ["unverified sender domain", {
-      email_sender_name: "Beevo Store",
-      email_sender_address: "hello@example.com",
-      email_status: "pending",
-    }],
-    ["missing sender address", {
-      email_sender_name: "Beevo Store",
-      email_sender_address: " ",
-      email_status: "verified",
-    }],
-  ])("blocks email delivery for a %s", async (_scenario, profile) => {
-    const { db, state } = createHarness();
-    state.businessEmailProfile = profile;
-    const sendEmail = vi.fn();
-
-    const result = await processDueFollowUpMessages({
-      db,
-      workerId: "email-unverified-sender-test-worker",
-      sendEmail,
-    });
-
-    expect(sendEmail).not.toHaveBeenCalled();
-    expect(result.results).toEqual([
-      { id: "101", status: "retry_recorded" },
-    ]);
-    expect(state.message.status).toBe("pending");
-    expect(state.attemptStatus).toBe("failed");
-    expect(state.billingReservation.status).toBe("released");
   });
 
   it("records a provider failure for retry without losing the message", async () => {
@@ -877,7 +844,7 @@ describe("Beevo scheduled-message worker", () => {
     });
 
     const sendEmail = vi.fn().mockResolvedValue({
-      provider: "resend",
+      provider: "gmail",
       providerMessageId: "resend-test-101",
     });
 
@@ -911,7 +878,7 @@ describe("Beevo scheduled-message worker", () => {
     const sendEmail = vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1200));
       return {
-        provider: "resend",
+        provider: "gmail",
         providerMessageId: "resend-heartbeat-101",
       };
     });
@@ -939,7 +906,7 @@ describe("Beevo scheduled-message worker", () => {
     });
 
     const sendEmail = vi.fn().mockResolvedValue({
-      provider: "resend",
+      provider: "gmail",
       providerMessageId: "resend-attempt-test-101",
     });
 
@@ -1203,7 +1170,7 @@ describe("Beevo scheduled-message worker", () => {
     });
 
     const sendEmail = vi.fn().mockResolvedValue({
-      provider: "resend",
+      provider: "gmail",
       providerMessageId: "resend-restock-201",
     });
 
@@ -1218,9 +1185,7 @@ describe("Beevo scheduled-message worker", () => {
       to: "customer@example.com",
       subject: "Product is back in stock",
       body: "The product you were interested in is back in stock.",
-      senderName: "Beevo Store",
-      senderAddress: "hello@example.com",
-      replyTo: "support@example.com",
+      businessId: "7",
     });
     expect(result).toEqual({
       processed: 1,

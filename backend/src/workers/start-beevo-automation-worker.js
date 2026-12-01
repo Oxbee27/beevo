@@ -1,5 +1,6 @@
 import { processDueFollowUpMessages } from "./follow-up-message.worker.js";
 import { processDueRestockCampaigns } from "../services/process-restock-campaigns.service.js";
+import { processDueBusinessGmailSyncs } from "../services/business-gmail-sync.service.js";
 import { startAutomationWorker } from "./automation-worker-runner.js";
 
 export function startBeevoAutomationWorker(options = {}) {
@@ -21,6 +22,7 @@ export function startBeevoAutomationWorker(options = {}) {
   return startAutomationWorker({
     processDueRestockCampaigns,
     processDueFollowUpMessages,
+    processDueBusinessGmailSyncs,
     pollInterval,
     batchSize,
     restockBatchSize,

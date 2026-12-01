@@ -30,6 +30,47 @@ export function validateProductionEnvironment(env = process.env) {
     issues.push("JWT_SECRET must contain at least 32 characters");
   }
 
+  const gmailVariables = [
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    "GMAIL_TOKEN_ENCRYPTION_KEY",
+  ];
+  const configuredGmailVariables = gmailVariables.filter(
+    (variable) => env[variable]?.trim(),
+  );
+
+  if (configuredGmailVariables.length > 0) {
+    for (const variable of gmailVariables) {
+      if (!env[variable]?.trim()) {
+        issues.push(`${variable} is required when Gmail integration is configured`);
+      }
+    }
+
+    const gmailEncryptionKey = env.GMAIL_TOKEN_ENCRYPTION_KEY?.trim();
+
+    if (
+      gmailEncryptionKey &&
+      !/^[0-9a-fA-F]{64}$/.test(gmailEncryptionKey)
+    ) {
+      issues.push(
+        "GMAIL_TOKEN_ENCRYPTION_KEY must contain exactly 64 hexadecimal characters",
+      );
+    }
+
+    const gmailRedirectUri = env.GOOGLE_OAUTH_REDIRECT_URI?.trim();
+
+    if (gmailRedirectUri) {
+      try {
+        if (new URL(gmailRedirectUri).protocol !== "https:") {
+          issues.push("GOOGLE_OAUTH_REDIRECT_URI must use HTTPS in production");
+        }
+      } catch {
+        issues.push("GOOGLE_OAUTH_REDIRECT_URI must be a valid HTTPS URL");
+      }
+    }
+  }
+
   const whatsappEncryptionKey = env.WHATSAPP_TOKEN_ENCRYPTION_KEY?.trim();
 
   if (

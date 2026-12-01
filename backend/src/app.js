@@ -22,6 +22,10 @@ import { handlePaystackWebhook } from "./controllers/paystack-webhook.controller
 
 
 import communicationsRoutes from "./routes/communications.routes.js";
+import {
+  businessGmailOAuthCallbackController,
+} from "./controllers/business-gmail-connection.controller.js";
+
 import conversationsRoutes from "./routes/conversations.routes.js";
 import platformRoutes from "./routes/platform.routes.js";
 const app = express();
@@ -72,6 +76,8 @@ app.post(
 
 app.use(express.json({ limit: "1mb" }));
 app.use(csrfProtection);
+
+app.get("/communications/gmail/callback", businessGmailOAuthCallbackController);
 // Basic API endpoint
 app.get("/", (req, res) => {
   res.status(200).json({
