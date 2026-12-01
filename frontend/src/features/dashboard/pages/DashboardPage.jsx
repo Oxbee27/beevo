@@ -386,7 +386,7 @@ export default function DashboardPage() {
             {new Intl.DateTimeFormat('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}
           </p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-inkberry sm:text-3xl">
-            Good day, {firstName} 👋
+            Good day, {firstName} 
           </h1>
           <p className="mt-2 text-sm text-inkberry/55">
             Here is what is happening with your business today.
