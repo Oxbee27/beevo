@@ -20,12 +20,44 @@ function createDeliveryError(message, deliveryOutcome, cause) {
   return error;
 }
 
-export async function sendFollowUpEmail({ to, subject, body }) {
-  const { RESEND_API_KEY, RESEND_FROM_EMAIL } = process.env;
+function isValidEmailAddress(value) {
+  return typeof value === "string" &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
 
-  if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+export async function sendFollowUpEmail({
+  to,
+  subject,
+  body,
+  senderName,
+  senderAddress,
+  replyTo,
+}) {
+  const { RESEND_API_KEY } = process.env;
+
+  if (!RESEND_API_KEY) {
     throw createDeliveryError(
       "The email delivery service is not configured.",
+      "rejected",
+    );
+  }
+
+  const safeSenderName = typeof senderName === "string"
+    ? senderName.trim()
+    : "";
+  const safeSenderAddress = typeof senderAddress === "string"
+    ? senderAddress.trim()
+    : "";
+  const safeReplyTo = typeof replyTo === "string" ? replyTo.trim() : "";
+
+  if (
+    !safeSenderName ||
+    /[\r\n]/.test(safeSenderName) ||
+    !isValidEmailAddress(safeSenderAddress) ||
+    (safeReplyTo && !isValidEmailAddress(safeReplyTo))
+  ) {
+    throw createDeliveryError(
+      "This business must configure a valid email sender identity before sending follow-up emails.",
       "rejected",
     );
   }
@@ -37,7 +69,7 @@ export async function sendFollowUpEmail({ to, subject, body }) {
 
   try {
     response = await resend.emails.send({
-      from: RESEND_FROM_EMAIL,
+      from: `${safeSenderName} <${safeSenderAddress}>`,
       to: [to],
       subject,
       text: body,
@@ -46,6 +78,7 @@ export async function sendFollowUpEmail({ to, subject, body }) {
           ${safeBody}
         </div>
       `,
+      ...(safeReplyTo ? { replyTo: safeReplyTo } : {}),
     });
   } catch (cause) {
     throw createDeliveryError(
