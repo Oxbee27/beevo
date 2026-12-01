@@ -5,15 +5,13 @@ import Topbar from '../components/layout/Topbar.jsx'
 export default function App() {
   return (
     <div className="min-h-screen bg-warm-ivory">
-      <div className="min-h-screen min-w-0">
+      <BottomNavigation />
+      <div className="min-h-screen min-w-0 md:ml-64">
         <Topbar />
-
-        <main className="min-w-0 px-4 py-6 pb-36 sm:px-5 sm:py-8 sm:pb-32 md:px-9 md:py-10 md:pb-28">
+        <main className="min-w-0 px-4 py-6 pb-32 sm:px-6 sm:py-8 md:px-8 md:py-9 md:pb-10 xl:px-10">
           <Outlet />
         </main>
       </div>
-
-      <BottomNavigation />
     </div>
   )
 }
