@@ -45,6 +45,10 @@ const statusLabels = {
   partially_failed: 'DNS records need attention',
   failed: 'Verification failed',
   not_started: 'Not started',
+  connected: 'Connected',
+  needs_attention: 'Needs attention',
+  ambiguous: 'Multiple connections',
+  unavailable: 'Unavailable',
 }
 
 function extractSettings(result) {
@@ -54,11 +58,11 @@ function extractSettings(result) {
 function Status({ value }) {
   const label = statusLabels[value] || 'Not configured'
   const appearance =
-    value === 'verified' || value === 'approved'
+    value === 'verified' || value === 'approved' || value === 'connected'
       ? 'border-green-200 bg-green-50 text-green-700'
       : value === 'rejected'
         ? 'border-red-200 bg-red-50 text-red-700'
-        : value === 'pending'
+        : ['pending', 'needs_attention', 'ambiguous', 'unavailable'].includes(value)
           ? 'border-amber-200 bg-amber-50 text-amber-700'
           : 'border-inkberry/10 bg-warm-ivory text-inkberry/60'
 
@@ -877,7 +881,17 @@ export default function BusinessCommunicationSettingsPage() {
         <ChannelSection
           title="WhatsApp Business"
           description="Add the identifiers for your business's WhatsApp Business Platform account."
-          status={settings.whatsapp_status}
+          status={
+            connectionLoading
+              ? settings.whatsapp_status
+              : ({
+                  connected: 'connected',
+                  pending: 'pending',
+                  needs_attention: 'needs_attention',
+                  ambiguous: 'ambiguous',
+                  unavailable: 'unavailable',
+                }[whatsappConnection?.status] || 'not_configured')
+          }
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="WhatsApp Business Account ID" name="whatsapp_business_account_id" value={settings.whatsapp_business_account_id} onChange={handleChange} placeholder="Business account ID" />
