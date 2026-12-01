@@ -70,9 +70,14 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-warm-ivory px-5 py-12">
       <div className="w-full max-w-md">
-        <Link to="/" className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight text-inkberry">
-          beevo<span className="text-inkberry/50">.</span>
-        </Link>
+        <div>
+          <Link to="/" className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-tight text-inkberry">
+            beevo<span className="text-inkberry/50">.</span>
+          </Link>
+          <Link to="/" className="mt-3 inline-flex items-center text-sm font-semibold text-inkberry/60 transition hover:text-inkberry">
+            ← Back to home
+          </Link>
+        </div>
 
         <section className="mt-8 rounded-3xl border border-inkberry/10 bg-white p-7 shadow-sm sm:p-9">
           <p className="text-xs font-bold uppercase tracking-[1.8px] text-inkberry/45">
