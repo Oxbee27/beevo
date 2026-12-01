@@ -114,6 +114,19 @@ export function updateBusinessCommunicationSettings(settings) {
   })
 }
 
+export async function getBusinessEmailDomain() {
+  const result = await apiRequest('/communications/email-domain')
+  return result.data
+}
+
+export async function createBusinessEmailDomain() {
+  return apiRequest('/communications/email-domain', { method: 'POST' })
+}
+
+export async function verifyBusinessEmailDomain() {
+  return apiRequest('/communications/email-domain/verify', { method: 'POST' })
+}
+
 
 export async function getWhatsAppConnectionStatus() {
   const result = await apiRequest('/communications/whatsapp-connection')

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   getBusinessCommunicationSettings,
   updateBusinessCommunicationSettings,
+  getBusinessEmailDomain,
+  createBusinessEmailDomain,
+  verifyBusinessEmailDomain,
   getWhatsAppConnectionStatus,
   disconnectWhatsAppConnection,
   createMetaWhatsAppSignupState,
@@ -14,6 +17,9 @@ const emptySettings = {
   email_sender_address: '',
   email_reply_to: '',
   email_status: 'not_configured',
+  email_domain: null,
+  email_domain_records: [],
+  email_domain_provider_status: null,
   sms_sender_id: '',
   sms_status: 'not_configured',
   whatsapp_business_account_id: '',
@@ -35,6 +41,10 @@ const statusLabels = {
   verified: 'Verified',
   approved: 'Approved',
   rejected: 'Rejected',
+  partially_verified: 'Partially verified',
+  partially_failed: 'DNS records need attention',
+  failed: 'Verification failed',
+  not_started: 'Not started',
 }
 
 function extractSettings(result) {
@@ -96,6 +106,7 @@ export default function BusinessCommunicationSettingsPage() {
   const [settings, setSettings] = useState(emptySettings)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [emailDomainAction, setEmailDomainAction] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [whatsappConnection, setWhatsappConnection] = useState(null)
@@ -131,6 +142,12 @@ export default function BusinessCommunicationSettingsPage() {
         const result = await getBusinessCommunicationSettings()
         if (active) {
           setSettings({ ...emptySettings, ...extractSettings(result) })
+        }
+        try {
+          const domain = await getBusinessEmailDomain()
+          if (active) setSettings((current) => ({ ...current, ...domain }))
+        } catch {
+          // Keep saved settings available if Resend is temporarily unavailable.
         }
       } catch (loadError) {
         if (active) {
@@ -499,6 +516,35 @@ export default function BusinessCommunicationSettingsPage() {
     }
   }
 
+  async function handleEmailDomainAction(action) {
+    setEmailDomainAction(action)
+    setError('')
+    setNotice('')
+
+    try {
+      let result
+      if (action === 'create') result = await createBusinessEmailDomain()
+      else if (action === 'verify') result = await verifyBusinessEmailDomain()
+      else result = { data: await getBusinessEmailDomain() }
+
+      if (result.data) {
+        setSettings((current) => ({ ...current, ...result.data }))
+      }
+      setNotice(
+        result.message ||
+          (action === 'create'
+            ? 'DNS records created. Add them to your domain provider.'
+            : action === 'verify'
+              ? 'Verification requested. DNS updates may take time to propagate.'
+              : 'Email domain status refreshed.')
+      )
+    } catch (actionError) {
+      setError(actionError.message || 'Unable to update email domain verification.')
+    } finally {
+      setEmailDomainAction('')
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto max-w-4xl py-12 text-center text-sm text-inkberry/55">
@@ -563,6 +609,81 @@ export default function BusinessCommunicationSettingsPage() {
             <div className="sm:col-span-2">
               <Field label="Reply-to email (optional)" name="email_reply_to" type="email" value={settings.email_reply_to} onChange={handleChange} placeholder="support@yourbusiness.com" help="Customer replies can be directed to this address." />
             </div>
+          </div>
+
+          <div className="space-y-4 rounded-xl border border-inkberry/10 bg-warm-ivory p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-inkberry">Sender domain verification</h3>
+                <p className="mt-1 text-sm leading-5 text-inkberry/60">
+                  Verify ownership of your sender domain before Beevo sends email from it.
+                </p>
+              </div>
+              <Status value={settings.email_domain_provider_status || settings.email_status} />
+            </div>
+
+            {settings.email_domain ? (
+              <>
+                <p className="text-sm text-inkberry">
+                  Domain: <span className="font-semibold">{settings.email_domain}</span>
+                </p>
+                {settings.email_domain_records?.length ? (
+                  <div className="space-y-3">
+                    <p className="text-xs leading-5 text-inkberry/60">
+                      Add these DNS records at your domain provider. Preserve each value exactly.
+                    </p>
+                    {settings.email_domain_records.map((record, index) => (
+                      <div key={`${record.type || 'record'}-${record.name || index}-${index}`}
+                        className="space-y-2 rounded-lg border border-inkberry/10 bg-white p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wide text-inkberry/60">
+                            {record.record || record.type || 'DNS record'}
+                          </span>
+                          <Status value={record.status} />
+                        </div>
+                        <div className="grid gap-2 text-sm">
+                          <div><span className="text-xs text-inkberry/50">Type</span>
+                            <p className="font-semibold text-inkberry">{record.type || '—'}</p></div>
+                          <div><span className="text-xs text-inkberry/50">Name / Host</span>
+                            <p className="break-all font-mono text-xs text-inkberry">{record.name || '—'}</p></div>
+                          <div><span className="text-xs text-inkberry/50">Value</span>
+                            <p className="break-all font-mono text-xs leading-5 text-inkberry">{record.value || '—'}</p></div>
+                          {record.ttl && <div><span className="text-xs text-inkberry/50">TTL</span>
+                            <p className="text-xs text-inkberry">{record.ttl}</p></div>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-inkberry/60">No DNS records are available yet. Refresh the domain status shortly.</p>
+                )}
+
+                {settings.email_status !== 'verified' && (
+                  <button type="button" onClick={() => handleEmailDomainAction('verify')}
+                    disabled={Boolean(emailDomainAction)}
+                    className="min-h-11 rounded-xl bg-inkberry px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                    {emailDomainAction === 'verify' ? 'Requesting verification…' : 'Verify domain'}
+                  </button>
+                )}
+                <button type="button" onClick={() => handleEmailDomainAction('refresh')}
+                  disabled={Boolean(emailDomainAction)}
+                  className="min-h-10 rounded-xl border border-inkberry/15 px-4 py-2 text-sm font-semibold text-inkberry disabled:opacity-50">
+                  {emailDomainAction === 'refresh' ? 'Refreshing…' : 'Refresh domain status'}
+                </button>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-inkberry/60">
+                  Save your sender name and email address first. Then create DNS records and add them at your domain provider.
+                </p>
+                <button type="button" onClick={() => handleEmailDomainAction('create')}
+                  disabled={Boolean(emailDomainAction) || saving ||
+                    !settings.email_sender_name.trim() || !settings.email_sender_address.trim()}
+                  className="min-h-11 rounded-xl border border-inkberry/20 bg-white px-4 py-2.5 text-sm font-semibold text-inkberry disabled:opacity-50">
+                  {emailDomainAction === 'create' ? 'Creating DNS records…' : 'Create DNS records'}
+                </button>
+              </div>
+            )}
           </div>
         </ChannelSection>
 

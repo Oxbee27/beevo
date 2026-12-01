@@ -57,6 +57,14 @@ function createHarness({
       status: "waiting",
     },
     queries: [],
+    businessEmailProfile: {
+      email_sender_name: "Beevo Store",
+      email_sender_address: "hello@example.com",
+      email_reply_to: "support@example.com",
+      email_status: "verified",
+      email_domain: "example.com",
+      email_resend_domain_id: "domain-test-101",
+    },
   };
 
   const client = {
@@ -472,9 +480,13 @@ function createHarness({
       }
 
       if (normalized.includes("FROM business_communication_profiles")) {
+        const profile = normalized.includes("email_sender_name")
+          ? state.businessEmailProfile
+          : state.businessSmsProfile;
+
         return {
-          rows: state.businessSmsProfile ? [state.businessSmsProfile] : [],
-          rowCount: state.businessSmsProfile ? 1 : 0,
+          rows: profile ? [profile] : [],
+          rowCount: profile ? 1 : 0,
         };
       }
 
@@ -571,6 +583,9 @@ describe("Beevo scheduled-message worker", () => {
       to: "customer@example.com",
       subject: "Checking in",
       body: "Thank you for your enquiry.",
+      senderName: "Beevo Store",
+      senderAddress: "hello@example.com",
+      replyTo: "support@example.com",
     });
 
     expect(result).toEqual({
@@ -587,6 +602,38 @@ describe("Beevo scheduled-message worker", () => {
         query.startsWith("INSERT INTO wallet_transactions")
       ),
     ).toBe(true);
+  });
+
+  it.each([
+    ["missing sender profile", null],
+    ["unverified sender domain", {
+      email_sender_name: "Beevo Store",
+      email_sender_address: "hello@example.com",
+      email_status: "pending",
+    }],
+    ["missing sender address", {
+      email_sender_name: "Beevo Store",
+      email_sender_address: " ",
+      email_status: "verified",
+    }],
+  ])("blocks email delivery for a %s", async (_scenario, profile) => {
+    const { db, state } = createHarness();
+    state.businessEmailProfile = profile;
+    const sendEmail = vi.fn();
+
+    const result = await processDueFollowUpMessages({
+      db,
+      workerId: "email-unverified-sender-test-worker",
+      sendEmail,
+    });
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(result.results).toEqual([
+      { id: "101", status: "retry_recorded" },
+    ]);
+    expect(state.message.status).toBe("pending");
+    expect(state.attemptStatus).toBe("failed");
+    expect(state.billingReservation.status).toBe("released");
   });
 
   it("records a provider failure for retry without losing the message", async () => {
@@ -1171,6 +1218,9 @@ describe("Beevo scheduled-message worker", () => {
       to: "customer@example.com",
       subject: "Product is back in stock",
       body: "The product you were interested in is back in stock.",
+      senderName: "Beevo Store",
+      senderAddress: "hello@example.com",
+      replyTo: "support@example.com",
     });
     expect(result).toEqual({
       processed: 1,

@@ -9,6 +9,11 @@ import {
   disconnectWhatsAppController,
 } from "../controllers/whatsapp-connection.controller.js";
 import { authenticateToken } from "../middleware/auth.middleware.js";
+import {
+  getBusinessEmailDomainController,
+  createBusinessEmailDomainController,
+  verifyBusinessEmailDomainController,
+} from "../controllers/business-email-domain.controller.js";
 import { createMetaEmbeddedSignupStateController } from "../controllers/meta-embedded-signup.controller.js";
 import {
   completeMetaWhatsAppEmbeddedSignupController,
@@ -41,6 +46,24 @@ router.patch(
   "/business-settings",
   requireOwner,
   updateBusinessCommunicationSettingsController,
+);
+
+router.get(
+  "/email-domain",
+  requireOwner,
+  getBusinessEmailDomainController,
+);
+
+router.post(
+  "/email-domain",
+  requireOwner,
+  createBusinessEmailDomainController,
+);
+
+router.post(
+  "/email-domain/verify",
+  requireOwner,
+  verifyBusinessEmailDomainController,
 );
 
 

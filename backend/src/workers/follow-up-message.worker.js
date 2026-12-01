@@ -1451,10 +1451,51 @@ export async function processDueFollowUpMessages({
               phoneNumberId: connection.credentials.phoneNumberId,
             });
           } else if (message.channel === "email") {
+            const senderProfileResult = await db.query(
+              `
+                SELECT
+                  email_sender_name,
+                  email_sender_address,
+                  email_reply_to,
+                  email_status,
+                  email_domain,
+                  email_resend_domain_id
+                FROM business_communication_profiles
+                WHERE business_id = $1
+                LIMIT 1
+              `,
+              [message.business_id],
+            );
+
+            const senderProfile = senderProfileResult.rows[0];
+            const senderName = senderProfile?.email_sender_name?.trim();
+            const senderAddress = senderProfile?.email_sender_address?.trim();
+            const senderDomain = senderAddress?.split("@").pop()?.toLowerCase();
+
+            if (
+              senderProfile?.email_status !== "verified" ||
+              !senderName ||
+              !senderAddress ||
+              !senderProfile.email_resend_domain_id ||
+              !senderProfile.email_domain ||
+              senderDomain !== senderProfile.email_domain.toLowerCase()
+            ) {
+              const error = new Error(
+                "This business must configure and verify its email sender domain before sending email.",
+              );
+              error.deliveryOutcome = "rejected";
+              throw error;
+            }
+
             delivery = await sendEmail({
               to: message.recipient,
               subject: message.subject,
               body: message.body,
+              senderName,
+              senderAddress,
+              ...(senderProfile.email_reply_to?.trim()
+                ? { replyTo: senderProfile.email_reply_to.trim() }
+                : {}),
             });
           } else {
             throw new Error("This message channel is not supported by the worker.");

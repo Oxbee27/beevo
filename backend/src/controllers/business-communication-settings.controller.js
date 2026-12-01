@@ -20,13 +20,26 @@ const STATUS_FIELDS = [
 ];
 
 const EDITABLE_NAMES = Object.keys(EDITABLE_FIELDS);
-const SELECT_FIELDS = [...EDITABLE_NAMES, ...STATUS_FIELDS].join(", ");
+const DOMAIN_FIELDS = [
+  "email_domain",
+  "email_domain_records",
+  "email_domain_provider_status",
+];
+
+const SELECT_FIELDS = [
+  ...EDITABLE_NAMES,
+  ...STATUS_FIELDS,
+  ...DOMAIN_FIELDS,
+].join(", ");
 
 const DEFAULT_SETTINGS = {
   email_sender_name: null,
   email_sender_address: null,
   email_reply_to: null,
   email_status: "not_configured",
+  email_domain: null,
+  email_domain_records: [],
+  email_domain_provider_status: null,
   sms_sender_id: null,
   sms_status: "not_configured",
   whatsapp_business_account_id: null,
@@ -139,6 +152,19 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
       .map((field) => `${field} = EXCLUDED.${field}`)
       .join(", ");
 
+    const oldDomain = current.email_sender_address?.split("@").pop()?.toLowerCase() || null;
+    const newDomain = merged.email_sender_address?.split("@").pop()?.toLowerCase() || null;
+    const domainChanged = oldDomain !== newDomain;
+
+    const domainReset = domainChanged
+      ? `,
+         email_status = 'not_configured',
+         email_resend_domain_id = NULL,
+         email_domain = NULL,
+         email_domain_records = NULL,
+         email_domain_provider_status = NULL`
+      : "";
+
     const values = EDITABLE_NAMES.map((field) => merged[field]);
 
     const result = await pool.query(
@@ -147,7 +173,8 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
        )
        VALUES ($1, ${placeholders})
        ON CONFLICT (business_id) DO UPDATE SET
-         ${updates},
+         ${updates}
+         ${domainReset},
          updated_at = NOW()
        RETURNING ${SELECT_FIELDS}`,
       [businessId, ...values],
