@@ -600,14 +600,14 @@ export default function BusinessCommunicationSettingsPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <ChannelSection
           title="Email"
-          description="The business name and email address customers will see on your email communications."
+          description="Use an email address your business already owns. Beevo uses Resend to send customer emails from that address after domain verification."
           status={settings.email_status}
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Sender name" name="email_sender_name" value={settings.email_sender_name} onChange={handleChange} placeholder="Your business name" />
-            <Field label="Sender email address" name="email_sender_address" type="email" value={settings.email_sender_address} onChange={handleChange} placeholder="hello@yourbusiness.com" />
+            <Field label="Existing business email address" name="email_sender_address" type="email" value={settings.email_sender_address} onChange={handleChange} placeholder="hello@yourbusiness.com" />
             <div className="sm:col-span-2">
-              <Field label="Reply-to email (optional)" name="email_reply_to" type="email" value={settings.email_reply_to} onChange={handleChange} placeholder="support@yourbusiness.com" help="Customer replies can be directed to this address." />
+              <Field label="Reply-to email (optional)" name="email_reply_to" type="email" value={settings.email_reply_to} onChange={handleChange} placeholder="support@yourbusiness.com" help="Use an inbox your business can access so you can receive customer replies." />
             </div>
           </div>
 
@@ -616,7 +616,7 @@ export default function BusinessCommunicationSettingsPage() {
               <div>
                 <h3 className="text-sm font-semibold text-inkberry">Sender domain verification</h3>
                 <p className="mt-1 text-sm leading-5 text-inkberry/60">
-                  Verify ownership of your sender domain before Beevo sends email from it.
+                  Resend verifies the domain in your email address. You do not need a new email address or to connect your mailbox to Beevo.
                 </p>
               </div>
               <Status value={settings.email_domain_provider_status || settings.email_status} />
