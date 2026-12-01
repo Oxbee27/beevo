@@ -9,6 +9,7 @@ import { getCustomers } from '../../customers/services/customer.service.js'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog.jsx'
 
 const statuses = ['new', 'contacted', 'qualified', 'converted', 'lost']
+const pipelineStatuses = ['new', 'contacted', 'qualified', 'converted']
 
 const initialForm = {
   customerId: '',
@@ -233,6 +234,40 @@ export default function EnquiryProfilePage() {
             ))}
           </select>
         </div>
+
+        {enquiry.status === 'lost' ? (
+          <p className="mt-5 rounded-xl bg-inkberry/5 px-4 py-3 text-sm text-inkberry/70">
+            This enquiry is marked as lost and is no longer in the active sales pipeline.
+          </p>
+        ) : (
+          <ol className="mt-6 grid grid-cols-4 gap-2">
+            {pipelineStatuses.map((status, index) => {
+              const currentIndex = pipelineStatuses.indexOf(enquiry.status)
+              const isComplete = index <= currentIndex
+
+              return (
+                <li key={status} aria-current={index === currentIndex ? 'step' : undefined}>
+                  <div
+                    className={`h-1.5 rounded-full ${
+                      isComplete ? 'bg-inkberry' : 'bg-inkberry/10'
+                    }`}
+                  />
+                  <p
+                    className={`mt-2 text-xs capitalize ${
+                      index === currentIndex
+                        ? 'font-bold text-inkberry'
+                        : isComplete
+                          ? 'font-medium text-inkberry/65'
+                          : 'text-inkberry/40'
+                    }`}
+                  >
+                    {status}
+                  </p>
+                </li>
+              )
+            })}
+          </ol>
+        )}
       </section>
 
       {editing ? (

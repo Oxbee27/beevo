@@ -251,7 +251,7 @@ export default function EnquiriesPage() {
                 <article key={enquiry.id} className="min-w-0 space-y-3 px-4 py-4">
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <Link to={`/enquiries/${enquiry.id}`} className="break-words text-sm font-semibold text-inkberry hover:underline">
+                      <Link to={`/app/enquiries/${enquiry.id}`} className="break-words text-sm font-semibold text-inkberry hover:underline">
                         {enquiry.subject}
                       </Link>
                       <p className="mt-1 break-words text-xs text-inkberry/55">
@@ -297,7 +297,7 @@ export default function EnquiriesPage() {
                   {filteredEnquiries.map((enquiry) => (
                     <tr key={enquiry.id} className="hover:bg-warm-ivory/60">
                       <td className="px-5 py-4">
-                        <Link to={`/enquiries/${enquiry.id}`} className="font-semibold text-inkberry hover:underline">{enquiry.subject}</Link>
+                        <Link to={`/app/enquiries/${enquiry.id}`} className="font-semibold text-inkberry hover:underline">{enquiry.subject}</Link>
                         <p className="mt-1 text-xs text-inkberry/50">{enquiry.source || 'Source not specified'}</p>
                       </td>
                       <td className="px-5 py-4 text-sm text-inkberry/75">{enquiry.customer_name || '—'}</td>
