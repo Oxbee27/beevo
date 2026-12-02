@@ -14,7 +14,7 @@ import {
 
 const CHANNELS = new Set(["email", "sms", "whatsapp"]);
 const STATUSES = new Set([
-  "pending", "processing", "sent", "delivered",
+  "pending", "processing", "sent", "delivered", "received",
   "failed", "cancelled", "unknown", "billing_blocked",
 ]);
 
