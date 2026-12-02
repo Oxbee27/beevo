@@ -38,7 +38,7 @@ const connection = {
   channel_connection_id: 12,
   google_email: "owner@example.com",
   history_id: "history-100",
-  sync_started_at: new Date("2026-12-01T12:00:00.000Z"),
+  sync_started_at: "2026-12-01 12:00:00.123456+00",
   refresh_token_ciphertext: "encrypted",
   refresh_token_iv: "iv",
   refresh_token_auth_tag: "tag",

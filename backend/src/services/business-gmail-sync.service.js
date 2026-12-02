@@ -323,7 +323,7 @@ export async function processDueBusinessGmailSyncs({ batchSize = 5 } = {}) {
          c.refresh_token_iv,
          c.refresh_token_auth_tag,
          c.encryption_key_version,
-         c.sync_started_at`,
+         c.sync_started_at::text AS sync_started_at`,
       [limit],
     );
 
