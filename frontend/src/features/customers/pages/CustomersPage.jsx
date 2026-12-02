@@ -482,7 +482,7 @@ export default function CustomersPage() {
                         </span>
                       </div>
                     ) : (
-                      <Link to={`/customers/${customer.id}`} className="block break-words text-sm font-semibold text-inkberry hover:underline">
+                      <Link to={`/app/customers/${customer.id}`} className="block break-words text-sm font-semibold text-inkberry hover:underline">
                         {customer.name}
                       </Link>
                     )}
@@ -520,7 +520,7 @@ export default function CustomersPage() {
                               </span>
                             </div>
                           ) : (
-                            <Link to={`/customers/${customer.id}`} className="text-sm font-medium text-inkberry hover:underline hover:underline-offset-4">
+                            <Link to={`/app/customers/${customer.id}`} className="text-sm font-medium text-inkberry hover:underline hover:underline-offset-4">
                               {customer.name}
                             </Link>
                           )}
