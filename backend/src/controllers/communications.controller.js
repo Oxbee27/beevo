@@ -152,7 +152,9 @@ export async function getCommunicationsOverviewController(req, res) {
       message: "Communication overview retrieved successfully.",
       data: overview,
     });
-  } catch {
+  } catch (error) {
+    console.error("Communication overview failed:", error.message);
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong while retrieving communication statistics.",
