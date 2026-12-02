@@ -3,12 +3,15 @@ import { useAuth } from '../../../context/AuthContext.jsx'
 import { buildConversationReplyPayload } from '../utils/whatsapp-template.js'
 import {
   classifyConversation,
+  composeBusinessEmail,
+  getBusinessGmailConnection,
   getConversation,
   getConversations,
   getPendingConversation,
   getPendingConversations,
   sendConversationReply,
 } from '../services/communication.service.js'
+import { getCustomers } from '../../customers/services/customer.service.js'
 
 function formatDate(value) {
   if (!value) return '—'
@@ -46,6 +49,7 @@ export default function ConversationWorkspace() {
   const [confirmExclude, setConfirmExclude] = useState(false)
 
   const [conversations, setConversations] = useState([])
+  const [channelFilter, setChannelFilter] = useState('all')
   const [conversationLoading, setConversationLoading] = useState(true)
   const [conversationError, setConversationError] = useState('')
   const [selectedConversation, setSelectedConversation] = useState(null)
@@ -58,6 +62,17 @@ export default function ConversationWorkspace() {
   const [replySending, setReplySending] = useState(false)
   const [replyError, setReplyError] = useState('')
   const [replySuccess, setReplySuccess] = useState('')
+
+  const [customers, setCustomers] = useState([])
+  const [gmailConnection, setGmailConnection] = useState(null)
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [composeCustomerId, setComposeCustomerId] = useState('')
+  const [composeSubject, setComposeSubject] = useState('')
+  const [composeBody, setComposeBody] = useState('')
+  const [composeLoading, setComposeLoading] = useState(false)
+  const [composeSending, setComposeSending] = useState(false)
+  const [composeError, setComposeError] = useState('')
+  const [composeSuccess, setComposeSuccess] = useState('')
 
   const loadPending = useCallback(async () => {
     if (!isOwner) return
@@ -77,12 +92,19 @@ export default function ConversationWorkspace() {
   const loadConversations = useCallback(async () => {
     setConversationLoading(true)
     setConversationError('')
+
     try {
-      const result = await getConversations({
+      const filters = {
         classification: 'business',
         page: 1,
         limit: 20,
-      })
+      }
+
+      if (channelFilter !== 'all') {
+        filters.channel = channelFilter
+      }
+
+      const result = await getConversations(filters)
       setConversations(result?.conversations || [])
     } catch (error) {
       setConversationError(
@@ -94,7 +116,7 @@ export default function ConversationWorkspace() {
     } finally {
       setConversationLoading(false)
     }
-  }, [])
+  }, [channelFilter])
 
   useEffect(() => {
     void Promise.resolve().then(loadPending)
@@ -103,6 +125,31 @@ export default function ConversationWorkspace() {
   useEffect(() => {
     void Promise.resolve().then(loadConversations)
   }, [loadConversations])
+
+  useEffect(() => {
+    if (!isOwner) return undefined
+
+    let active = true
+    async function loadEmailComposerData() {
+      setComposeLoading(true)
+      try {
+        const [customerResult, connectionResult] = await Promise.all([
+          getCustomers(),
+          getBusinessGmailConnection(),
+        ])
+        if (!active) return
+        setCustomers(Array.isArray(customerResult) ? customerResult : customerResult?.customers || [])
+        setGmailConnection(connectionResult || null)
+      } catch (error) {
+        if (active) setComposeError(error.message || 'Unable to load email composition details.')
+      } finally {
+        if (active) setComposeLoading(false)
+      }
+    }
+
+    void loadEmailComposerData()
+    return () => { active = false }
+  }, [isOwner])
 
   async function openPending(id) {
     setSelectedPending(id)
@@ -203,6 +250,41 @@ export default function ConversationWorkspace() {
     }
   }
 
+  async function submitComposedEmail(event) {
+    event.preventDefault()
+    if (composeSending) return
+
+    const customer = customers.find(
+      (item) => String(item.id) === String(composeCustomerId),
+    )
+    if (!customer?.email) {
+      setComposeError('Choose a customer with an email address.')
+      return
+    }
+
+    setComposeSending(true)
+    setComposeError('')
+    setComposeSuccess('')
+    try {
+      await composeBusinessEmail({
+        customerId: customer.id,
+        subject: composeSubject.trim(),
+        body: composeBody.trim(),
+        idempotencyKey: globalThis.crypto?.randomUUID?.() || `email-${Date.now()}`,
+      })
+      setComposeSuccess(`Email queued for ${customer.name || customer.email}.`)
+      setComposeOpen(false)
+      setComposeCustomerId('')
+      setComposeSubject('')
+      setComposeBody('')
+      await loadConversations()
+    } catch (error) {
+      setComposeError(error.message || 'Unable to send this email.')
+    } finally {
+      setComposeSending(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {isOwner && (
@@ -211,7 +293,7 @@ export default function ConversationWorkspace() {
             <div>
               <h2 className="font-semibold text-inkberry">Pending conversation inbox</h2>
               <p className="mt-1 text-sm text-inkberry/55">
-                Review incoming WhatsApp messages before adding them to business records.
+                Review incoming email, WhatsApp and SMS conversations before adding them to business records.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -256,7 +338,7 @@ export default function ConversationWorkspace() {
                       {item.latest_message_preview || 'Incoming message'}
                     </p>
                     <p className="mt-2 text-xs text-inkberry/40">
-                      WhatsApp · {formatDate(item.latest_received_at)}
+                      {(item.channel || 'Channel').toUpperCase()} · {formatDate(item.latest_received_at)}
                     </p>
                   </button>
                 ))}
@@ -361,11 +443,118 @@ export default function ConversationWorkspace() {
               Business conversations approved for customer communication records.
             </p>
           </div>
-          <button type="button" onClick={() => void loadConversations()}
-            className="rounded-lg border border-inkberry/15 px-3 py-2 text-sm font-semibold text-inkberry">
-            Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwner && gmailConnection?.connected && (
+              <button type="button"
+                onClick={() => { setComposeOpen((value) => !value); setComposeError('') }}
+                className="rounded-lg bg-inkberry px-4 py-2 text-sm font-semibold text-white">
+                {composeOpen ? 'Close composer' : 'Compose email'}
+              </button>
+            )}
+            <button type="button" onClick={() => void loadConversations()}
+              className="rounded-lg border border-inkberry/15 px-3 py-2 text-sm font-semibold text-inkberry">
+              Refresh
+            </button>
+          </div>
         </header>
+
+        {isOwner && gmailConnection?.connected && composeOpen && (
+          <form onSubmit={submitComposedEmail}
+            className="space-y-4 border-b border-inkberry/10 bg-inkberry/[0.02] p-4 sm:p-5">
+            <div>
+              <h3 className="font-semibold text-inkberry">New email</h3>
+              <p className="mt-1 text-sm text-inkberry/55">
+                Sending from {gmailConnection.email || 'your connected Gmail mailbox'}.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="compose-email-customer"
+                className="mb-1 block text-sm font-medium text-inkberry">Customer</label>
+              <select id="compose-email-customer" required value={composeCustomerId}
+                onChange={(event) => setComposeCustomerId(event.target.value)}
+                disabled={composeLoading || composeSending}
+                className="w-full rounded-xl border border-inkberry/15 bg-white px-3 py-3 text-sm text-inkberry">
+                <option value="">Choose a customer</option>
+                {customers.filter((customer) => customer.email).map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name ? `${customer.name} — ${customer.email}` : customer.email}
+                  </option>
+                ))}
+              </select>
+              {composeLoading && <p className="mt-1 text-xs text-inkberry/55">Loading customers…</p>}
+              {!composeLoading && customers.filter((customer) => customer.email).length === 0 && (
+                <p className="mt-1 text-xs text-inkberry/55">
+                  No customers with email addresses were found. Add an email address to a customer record first.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="compose-email-subject"
+                className="mb-1 block text-sm font-medium text-inkberry">Subject</label>
+              <input id="compose-email-subject" required maxLength={255}
+                value={composeSubject}
+                onChange={(event) => setComposeSubject(event.target.value)}
+                disabled={composeSending}
+                className="w-full rounded-xl border border-inkberry/15 bg-white px-3 py-3 text-sm text-inkberry"
+                placeholder="Email subject" />
+            </div>
+
+            <div>
+              <label htmlFor="compose-email-body"
+                className="mb-1 block text-sm font-medium text-inkberry">Message</label>
+              <textarea id="compose-email-body" required rows={5} maxLength={5000}
+                value={composeBody}
+                onChange={(event) => setComposeBody(event.target.value)}
+                disabled={composeSending}
+                className="w-full rounded-xl border border-inkberry/15 bg-white px-3 py-3 text-sm text-inkberry"
+                placeholder="Write your email…" />
+            </div>
+
+            <ErrorMessage>{composeError}</ErrorMessage>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={() => setComposeOpen(false)}
+                disabled={composeSending}
+                className="rounded-lg border border-inkberry/15 px-4 py-2 text-sm font-semibold text-inkberry">
+                Cancel
+              </button>
+              <button type="submit"
+                disabled={composeSending || composeLoading || !customers.some((customer) => customer.email)}
+                className="rounded-lg bg-inkberry px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                {composeSending ? 'Sending…' : 'Send email'}
+              </button>
+            </div>
+          </form>
+        )}
+        {composeSuccess && (
+          <p role="status" className="border-b border-inkberry/10 px-4 py-3 text-sm text-green-700">
+            {composeSuccess}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 border-b border-inkberry/10 p-4">
+          {[
+            { value: 'all', label: 'All' },
+            { value: 'email', label: 'Email' },
+            { value: 'whatsapp', label: 'WhatsApp' },
+            { value: 'sms', label: 'SMS' },
+          ].map((filter) => (
+            <button
+              key={filter.value}
+              type="button"
+              onClick={() => setChannelFilter(filter.value)}
+              aria-pressed={channelFilter === filter.value}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                channelFilter === filter.value
+                  ? 'bg-inkberry text-white'
+                  : 'border border-inkberry/15 text-inkberry hover:bg-warm-ivory'
+              }`}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
 
         <div className="px-4 sm:px-5">
           <ErrorMessage>{conversationError}</ErrorMessage>

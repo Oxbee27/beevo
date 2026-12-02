@@ -1,3 +1,4 @@
+import { composeBusinessEmailController } from "../controllers/compose-business-email.controller.js";
 import { Router } from "express";
 import { authenticateToken } from "../middleware/auth.middleware.js";
 import { requirePermission } from "../middleware/require-permission.middleware.js";
@@ -15,6 +16,7 @@ import {
 const router = Router();
 
 router.use(authenticateToken);
+router.post("/compose-email", requirePermission("conversations.edit"), composeBusinessEmailController);
 
 // Pending message content is strictly owner-only.
 router.get(

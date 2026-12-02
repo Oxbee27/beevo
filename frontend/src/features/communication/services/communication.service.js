@@ -173,3 +173,15 @@ export async function completeMetaWhatsAppEmbeddedSignup(payload) {
 
   return result
 }
+
+export async function composeBusinessEmail(payload) {
+  const result = await apiRequest('/conversations/compose-email', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  })
+
+  return result.data
+}
