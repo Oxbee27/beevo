@@ -655,18 +655,18 @@ export default function ConversationWorkspace() {
                   <div className="mt-4 max-h-96 space-y-3 overflow-y-auto rounded-xl bg-warm-ivory p-3">
                     {sortConversationMessages(conversationDetail.messages || []).map((message) => (
                       <article key={message.id}
-                        className={`rounded-xl border border-inkberry/10 bg-white p-3 ${
+                        className={`min-w-0 max-w-full rounded-xl border border-inkberry/10 bg-white p-3 ${
                           message.direction === 'outbound' ? 'ml-4 sm:ml-10' : 'mr-4 sm:mr-10'
                         }`}>
                         <div className="flex flex-wrap justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase text-inkberry/50">
+                          <span className="min-w-0 max-w-full break-all text-xs font-semibold uppercase text-inkberry/50">
                             {message.direction === 'outbound' ? 'You' : contactName(conversationDetail.conversation)} · {messageStatusLabel(message.delivery_status)}
                           </span>
                           <span className="text-xs text-inkberry/40">
                             {formatDate(conversationMessageTime(message))}
                           </span>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry">
+                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
                           {message.body || `[${message.message_type || 'Message'}]`}
                         </p>
                       </article>

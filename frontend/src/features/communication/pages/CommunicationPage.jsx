@@ -417,9 +417,11 @@ export default function CommunicationPage() {
             <span className="text-xs text-inkberry/45">Updating…</span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <MetricCard label="Total messages" value={totals.total} description="All recorded communication messages" />
-          <MetricCard label="Delivered" value={totals.delivered} description="Successfully delivered messages" />
+          <MetricCard label="Sent" value={totals.sent ?? 0} description="Messages accepted for sending" />
+          <MetricCard label="Received" value={totals.received ?? 0} description="Messages received from customers" />
+          <MetricCard label="Delivered" value={totals.delivered} description="Messages confirmed as delivered" />
           <MetricCard label="Failed" value={totals.failed} description="Messages requiring attention" />
           <MetricCard
             label="Delivery rate"
