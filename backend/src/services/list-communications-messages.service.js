@@ -52,7 +52,7 @@ export async function listCommunicationsMessages(businessId, filters = {}) {
         NULL::bigint AS follow_up_id,
         NULL::bigint AS enquiry_id,
         bc.customer_id,
-        bc.channel,
+        bcc.channel,
         'Customer reply'::text AS recipient,
         NULL::text AS subject,
         cm.body,
@@ -73,6 +73,9 @@ export async function listCommunicationsMessages(businessId, filters = {}) {
       INNER JOIN business_conversations bc
         ON bc.id = cm.conversation_id
        AND bc.business_id = cm.business_id
+        INNER JOIN business_communication_channels bcc
+          ON bcc.id = bc.channel_connection_id
+         AND bcc.business_id = bc.business_id
       WHERE cm.direction = 'inbound'
         AND cm.delivery_status = 'received'
     )
@@ -158,11 +161,14 @@ export async function getCommunicationsOverview(businessId) {
 
         UNION ALL
 
-        SELECT bc.channel, 'received'::text AS status
+        SELECT bcc.channel, 'received'::text AS status
         FROM conversation_messages cm
         INNER JOIN business_conversations bc
           ON bc.id = cm.conversation_id
          AND bc.business_id = cm.business_id
+        INNER JOIN business_communication_channels bcc
+          ON bcc.id = bc.channel_connection_id
+         AND bcc.business_id = bc.business_id
         WHERE cm.business_id = $1
           AND cm.direction = 'inbound'
           AND cm.delivery_status = 'received'
