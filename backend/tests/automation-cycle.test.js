@@ -99,4 +99,50 @@ describe("runAutomationCycle", () => {
     ]);
     expect(result.exitCode).toBe(1);
   });
+
+  it("runs Gmail sync with the configured batch size", async () => {
+    const processDueRestockCampaigns = vi.fn().mockResolvedValue({ processed: 0 });
+    const processDueFollowUpMessages = vi.fn().mockResolvedValue({ processed: 0 });
+    const processDueBusinessGmailSyncs = vi.fn().mockResolvedValue({ processed: 2, stored: 1 });
+    const onGmailSyncSuccess = vi.fn();
+
+    const result = await runAutomationCycle({
+      processDueRestockCampaigns,
+      processDueFollowUpMessages,
+      processDueBusinessGmailSyncs,
+      restockBatchSize: 10,
+      batchSize: 5,
+      onGmailSyncSuccess,
+    });
+
+    expect(processDueBusinessGmailSyncs).toHaveBeenCalledWith({ batchSize: 5 });
+    expect(onGmailSyncSuccess).toHaveBeenCalledWith({ processed: 2, stored: 1 });
+    expect(result.gmailSync).toEqual({ processed: 2, stored: 1 });
+    expect(result.errors).toHaveLength(0);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("records Gmail sync failures without losing successful automation results", async () => {
+    const gmailError = new Error("Gmail history request failed");
+    const processDueRestockCampaigns = vi.fn().mockResolvedValue({ processed: 1 });
+    const processDueFollowUpMessages = vi.fn().mockResolvedValue({ processed: 2 });
+    const processDueBusinessGmailSyncs = vi.fn().mockRejectedValue(gmailError);
+    const onGmailSyncError = vi.fn();
+
+    const result = await runAutomationCycle({
+      processDueRestockCampaigns,
+      processDueFollowUpMessages,
+      processDueBusinessGmailSyncs,
+      restockBatchSize: 10,
+      batchSize: 5,
+      onGmailSyncError,
+    });
+
+    expect(onGmailSyncError).toHaveBeenCalledWith(gmailError);
+    expect(result.restock).toEqual({ processed: 1 });
+    expect(result.messages).toEqual({ processed: 2 });
+    expect(result.errors).toEqual([{ task: "gmail_sync", error: gmailError }]);
+    expect(result.exitCode).toBe(1);
+  });
+
 });

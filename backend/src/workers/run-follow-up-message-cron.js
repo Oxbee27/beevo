@@ -2,6 +2,7 @@ import "dotenv/config";
 import pool from "../config/database.js";
 import { processDueFollowUpMessages } from "./follow-up-message.worker.js";
 import { processDueRestockCampaigns } from "../services/process-restock-campaigns.service.js";
+import { processDueBusinessGmailSyncs } from "../services/business-gmail-sync.service.js";
 import { runAutomationCycle } from "./automation-cycle.js";
 
 const batchSize = Math.max(
@@ -22,6 +23,7 @@ try {
   const result = await runAutomationCycle({
     processDueRestockCampaigns,
     processDueFollowUpMessages,
+    processDueBusinessGmailSyncs,
     restockBatchSize,
     batchSize,
     onRestockSuccess: (value) => {
@@ -35,6 +37,12 @@ try {
     },
     onMessageError: (error) => {
       console.error("Beevo message cron failed:", error.message);
+    },
+    onGmailSyncSuccess: (value) => {
+      console.log("Beevo Gmail sync cron completed:", value);
+    },
+    onGmailSyncError: (error) => {
+      console.error("Beevo Gmail sync cron failed:", error.message);
     },
   });
 
