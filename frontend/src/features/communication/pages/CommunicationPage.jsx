@@ -75,13 +75,17 @@ function ChannelIcon({ channel }) {
 
 function MetricCard({ label, value, description }) {
   return (
-    <div className="rounded-2xl border border-inkberry/10 bg-white p-4 sm:p-5">
-      <p className="text-sm font-medium text-inkberry/55">{label}</p>
-      <p className="mt-2 text-3xl font-bold tabular-nums text-inkberry">
+    <div className="h-full min-w-0 overflow-hidden rounded-2xl border border-inkberry/10 bg-white p-4 sm:p-5">
+      <p className="min-w-0 break-words text-sm font-medium leading-5 text-inkberry/55 [overflow-wrap:anywhere]">
+        {label}
+      </p>
+      <p className="mt-2 min-w-0 break-words text-2xl font-bold tabular-nums leading-tight text-inkberry sm:text-3xl [overflow-wrap:anywhere]">
         {value ?? 0}
       </p>
       {description && (
-        <p className="mt-1 text-xs text-inkberry/45">{description}</p>
+        <p className="mt-2 min-w-0 break-words text-xs leading-5 text-inkberry/45 [overflow-wrap:anywhere]">
+          {description}
+        </p>
       )}
     </div>
   )
