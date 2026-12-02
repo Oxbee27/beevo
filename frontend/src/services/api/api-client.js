@@ -9,9 +9,17 @@ export async function apiRequest(path, options = {}) {
 
   let response;
 
+  const requestBody = options.body;
+  const isPlainObject =
+    requestBody !== null &&
+    typeof requestBody === "object" &&
+    (Object.getPrototypeOf(requestBody) === Object.prototype ||
+      Object.getPrototypeOf(requestBody) === null);
+
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
+      body: isPlainObject ? JSON.stringify(requestBody) : requestBody,
       headers,
       credentials: "include",
     });
