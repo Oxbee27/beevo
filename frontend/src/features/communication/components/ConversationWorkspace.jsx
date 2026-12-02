@@ -403,10 +403,10 @@ export default function ConversationWorkspace() {
                       </button>
                     </div>
 
-                    <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl bg-warm-ivory p-3">
+                    <div className="mt-4 min-w-0 max-w-full max-h-80 space-y-3 overflow-x-hidden overflow-y-auto rounded-xl bg-warm-ivory p-3">
                       {(pendingDetail.messages || []).map((message) => (
-                        <article key={message.id} className="rounded-xl bg-white p-3">
-                          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-inkberry">
+                        <article key={message.id} className="box-border w-full min-w-0 max-w-full rounded-xl bg-white p-3">
+                          <p className="min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
                             {message.body || `[${message.message_type || 'Message'}]`}
                           </p>
                           <p className="mt-2 text-right text-xs text-inkberry/40">
@@ -652,11 +652,11 @@ export default function ConversationWorkspace() {
                     </button>
                   </div>
 
-                  <div className="mt-4 max-h-96 space-y-3 overflow-y-auto rounded-xl bg-warm-ivory p-3">
+                  <div className="mt-4 min-w-0 max-w-full max-h-96 space-y-3 overflow-x-hidden overflow-y-auto rounded-xl bg-warm-ivory p-3">
                     {sortConversationMessages(conversationDetail.messages || []).map((message) => (
                       <article key={message.id}
-                        className={`min-w-0 max-w-full rounded-xl border border-inkberry/10 bg-white p-3 ${
-                          message.direction === 'outbound' ? 'ml-4 sm:ml-10' : 'mr-4 sm:mr-10'
+                        className={`box-border min-w-0 w-fit max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2.5rem)] rounded-xl border border-inkberry/10 bg-white p-3 ${
+                          message.direction === 'outbound' ? 'ml-auto' : 'mr-auto'
                         }`}>
                         <div className="flex flex-wrap justify-between gap-2">
                           <span className="min-w-0 max-w-full break-all text-xs font-semibold uppercase text-inkberry/50">
@@ -666,7 +666,7 @@ export default function ConversationWorkspace() {
                             {formatDate(conversationMessageTime(message))}
                           </span>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
+                        <p className="mt-2 block min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
                           {message.body || `[${message.message_type || 'Message'}]`}
                         </p>
                       </article>
