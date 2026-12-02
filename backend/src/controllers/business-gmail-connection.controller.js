@@ -104,8 +104,15 @@ export async function businessGmailOAuthCallbackController(req, res) {
     settingsUrl.searchParams.set("email", data.email);
 
     return res.redirect(302, settingsUrl.toString());
-  } catch {
-    console.error("Gmail OAuth callback failed.");
+  } catch (error) {
+    console.error("Gmail OAuth callback failed.", {
+      name: error?.name || "Error",
+      message: error?.message || "Unknown callback error",
+      code: error?.code || null,
+      status: error?.status || error?.response?.status || null,
+      googleError: error?.response?.data?.error || null,
+      googleErrorDescription: error?.response?.data?.error_description || null,
+    });
 
     if (!settingsUrl) {
       return res.status(500).send("Gmail connection could not be completed.");
