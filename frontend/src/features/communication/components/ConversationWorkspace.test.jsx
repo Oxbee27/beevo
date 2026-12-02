@@ -63,20 +63,55 @@ function makeDetail(channel = 'sms', status = 'open') {
   }
 }
 
-async function openConversation(channel = 'sms') {
+async function openConversation(channel = 'sms', detail = makeDetail(channel)) {
   mocks.getConversations.mockResolvedValue(conversationList)
-  mocks.getConversation.mockResolvedValue(makeDetail(channel))
+  mocks.getConversation.mockResolvedValue(detail)
 
-  render(<ConversationWorkspace />)
+  const rendered = render(<ConversationWorkspace />)
 
   await userEvent.click(
     await screen.findByRole('button', { name: /Ada Lovelace/i }),
   )
 
   await screen.findByRole('heading', { name: 'Reply to customer' })
+  return rendered
 }
 
 describe('ConversationWorkspace replies', () => {
+  it('shows messages in communication order with friendly sender and status labels', async () => {
+    const detail = makeDetail('sms')
+    detail.messages = [
+      {
+        id: 102,
+        direction: 'inbound',
+        body: 'Customer reply',
+        delivery_status: 'received',
+        received_at: '2026-12-02T10:05:00.000Z',
+        created_at: '2026-12-02T10:00:00.000Z',
+      },
+      {
+        id: 101,
+        direction: 'outbound',
+        body: 'Earlier business message',
+        delivery_status: 'sent',
+        sent_at: '2026-12-02T10:02:00.000Z',
+        created_at: '2026-12-02T10:06:00.000Z',
+      },
+    ]
+
+    const { container } = await openConversation('sms', detail)
+    const messageCards = Array.from(container.querySelectorAll('article'))
+    const messageText = messageCards.map((card) => card.textContent)
+
+    expect(messageText[0]).toContain('You')
+    expect(messageText[0]).toContain('Sent')
+    expect(messageText[0]).toContain('Earlier business message')
+    expect(messageText[1]).toContain('Ada Lovelace')
+    expect(messageText[1]).toContain('Received')
+    expect(messageText[1]).toContain('Customer reply')
+    expect(messageText.join(' ')).not.toMatch(/inbound|outbound/i)
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -156,6 +191,7 @@ describe('ConversationWorkspace replies', () => {
       expect(mocks.sendConversationReply).toHaveBeenCalledWith(41, {
         body: '',
         templateKey: 'order_update',
+        whatsappCategory: 'utility',
         templateComponents: [
           {
             type: 'body',

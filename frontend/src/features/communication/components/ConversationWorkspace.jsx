@@ -27,6 +27,38 @@ function contactName(item = {}) {
   return item.contact_display_name || item.contact_identifier || 'Unknown contact'
 }
 
+function conversationMessageTime(message) {
+  return message.direction === 'outbound'
+    ? (message.sent_at || message.created_at)
+    : (message.received_at || message.created_at)
+}
+
+function sortConversationMessages(messages = []) {
+  return [...messages].sort((a, b) => {
+    const firstTime = new Date(conversationMessageTime(a) || 0).getTime()
+    const secondTime = new Date(conversationMessageTime(b) || 0).getTime()
+
+    const safeFirstTime = Number.isNaN(firstTime) ? 0 : firstTime
+    const safeSecondTime = Number.isNaN(secondTime) ? 0 : secondTime
+
+    return safeFirstTime - safeSecondTime || Number(a.id) - Number(b.id)
+  })
+}
+
+function messageStatusLabel(status) {
+  const labels = {
+    received: 'Received',
+    queued: 'Sending',
+    sent: 'Sent',
+    delivered: 'Delivered',
+    read: 'Read',
+    failed: 'Not sent',
+    unknown: 'Status unknown',
+  }
+
+  return labels[status] || 'Message'
+}
+
 function ErrorMessage({ children }) {
   return children ? (
     <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -291,14 +323,14 @@ export default function ConversationWorkspace() {
         <section className="overflow-hidden rounded-2xl border border-inkberry/10 bg-white">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-inkberry/10 p-4 sm:p-5">
             <div>
-              <h2 className="font-semibold text-inkberry">Pending conversation inbox</h2>
+              <h2 className="font-semibold text-inkberry">Messages to review</h2>
               <p className="mt-1 text-sm text-inkberry/55">
-                Review incoming email, WhatsApp and SMS conversations before adding them to business records.
+                Review new email, WhatsApp and SMS messages before adding them to business records.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-                {pending.length} awaiting review
+                {pending.length} to review
               </span>
               <button type="button" onClick={() => void loadPending()}
                 className="rounded-lg border border-inkberry/15 px-3 py-2 text-sm font-semibold text-inkberry">
@@ -312,10 +344,10 @@ export default function ConversationWorkspace() {
           </div>
 
           {pendingLoading ? (
-            <p className="p-6 text-sm text-inkberry/55">Loading pending conversations…</p>
+            <p className="p-6 text-sm text-inkberry/55">Loading messages to review…</p>
           ) : pending.length === 0 ? (
             <p className="p-6 text-center text-sm text-inkberry/55">
-              No messages are awaiting review.
+              No messages to review.
             </p>
           ) : (
             <div className="grid min-w-0 lg:grid-cols-2">
@@ -621,17 +653,17 @@ export default function ConversationWorkspace() {
                   </div>
 
                   <div className="mt-4 max-h-96 space-y-3 overflow-y-auto rounded-xl bg-warm-ivory p-3">
-                    {(conversationDetail.messages || []).map((message) => (
+                    {sortConversationMessages(conversationDetail.messages || []).map((message) => (
                       <article key={message.id}
                         className={`rounded-xl border border-inkberry/10 bg-white p-3 ${
                           message.direction === 'outbound' ? 'ml-4 sm:ml-10' : 'mr-4 sm:mr-10'
                         }`}>
                         <div className="flex flex-wrap justify-between gap-2">
                           <span className="text-xs font-semibold uppercase text-inkberry/50">
-                            {message.direction || 'message'} · {message.delivery_status || message.message_type || 'recorded'}
+                            {message.direction === 'outbound' ? 'You' : contactName(conversationDetail.conversation)} · {messageStatusLabel(message.delivery_status)}
                           </span>
                           <span className="text-xs text-inkberry/40">
-                            {formatDate(message.received_at || message.sent_at || message.created_at)}
+                            {formatDate(conversationMessageTime(message))}
                           </span>
                         </div>
                         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry">
