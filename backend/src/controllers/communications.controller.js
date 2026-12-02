@@ -153,7 +153,14 @@ export async function getCommunicationsOverviewController(req, res) {
       data: overview,
     });
   } catch (error) {
-    console.error("Communication overview failed:", error.message);
+    console.error("Communication overview failed:", {
+        message: error.message,
+        stack: error.stack,
+        position: error.position,
+        where: error.where,
+        file: error.file,
+        routine: error.routine,
+      });
 
     return res.status(500).json({
       success: false,
