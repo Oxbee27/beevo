@@ -44,20 +44,39 @@ export async function composeBusinessEmail({
   const recipient = String(customer.email).trim().toLowerCase();
 
   const channelResult = await pool.query(
-    `SELECT id
-     FROM business_communication_channels
-     WHERE business_id = $1
-       AND channel = 'email'
-       AND provider = 'google_gmail'
-       AND connection_status = 'connected'
-       AND is_active = TRUE
-     ORDER BY id DESC
+    `SELECT channel.id
+     FROM business_communication_channels channel
+     LEFT JOIN business_communication_profiles profile
+       ON profile.business_id = channel.business_id
+     WHERE channel.business_id = $1
+       AND channel.channel = 'email'
+       AND channel.connection_status = 'connected'
+       AND channel.is_active = TRUE
+       AND (
+         (
+           channel.provider = 'resend'
+           AND profile.email_status = 'verified'
+           AND LOWER(SPLIT_PART(profile.email_sender_address, '@', 2)) =
+               LOWER(profile.email_domain)
+         )
+         OR
+         (
+           channel.provider = 'google_gmail'
+           AND COALESCE(profile.email_status, '') <> 'verified'
+         )
+       )
+     ORDER BY
+       CASE WHEN channel.provider = 'resend' THEN 0 ELSE 1 END,
+       channel.id DESC
      LIMIT 1`,
     [businessId],
   );
 
   if (!channelResult.rowCount) {
-    throw Object.assign(new Error("Connect a Gmail account in Communication Settings before sending email."), { status: 409 });
+    throw Object.assign(
+      new Error("Connect Gmail or verify your business email domain in Communication Settings before sending email."),
+      { status: 409 },
+    );
   }
 
   const consentResult = await pool.query(

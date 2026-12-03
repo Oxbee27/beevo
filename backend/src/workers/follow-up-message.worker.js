@@ -5,7 +5,7 @@ import {
   captureCommunicationReservation,
   releaseCommunicationReservation,
 } from "../services/communication-billing.service.js";
-import { sendBusinessGmailEmail } from "../services/business-gmail-connection.service.js";
+import { sendBusinessEmail } from "../services/business-email-delivery.service.js";
 import { sendFollowUpSms } from "../utils/send-follow-up-sms.js";
 import { sendFollowUpWhatsApp } from "../utils/send-follow-up-whatsapp.js";
 import { resolveBusinessWhatsAppCredentials } from "../services/resolve-business-whatsapp-credentials.service.js";
@@ -1250,7 +1250,7 @@ async function renewMessageLocks(db, workerId, activeIds) {
 export async function processDueFollowUpMessages({
   batchSize = 10,
   workerId = randomUUID(),
-  sendEmail = sendBusinessGmailEmail,
+  sendEmail = sendBusinessEmail,
   sendSms = sendFollowUpSms,
   sendWhatsApp = sendFollowUpWhatsApp,
   resolveWhatsAppCredentials = resolveBusinessWhatsAppCredentials,

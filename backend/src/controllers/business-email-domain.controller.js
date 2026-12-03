@@ -62,7 +62,56 @@ async function saveDomainState(businessId, domainId, domainName, data) {
     ],
   );
 
-  return result.rows[0];
+  const profile = result.rows[0];
+  const senderAddress = profile?.email_sender_address?.trim();
+
+  if (
+    profile?.email_status === "verified" &&
+    senderAddress &&
+    senderAddress.split("@").pop()?.toLowerCase() === domainName.toLowerCase()
+  ) {
+    await pool.query(
+      `INSERT INTO business_communication_channels (
+         business_id,
+         channel,
+         provider,
+         display_name,
+         address,
+         connection_status,
+         is_active,
+         verified_at,
+         metadata
+       )
+       VALUES ($1, 'email', 'resend', $2, $3, 'connected', TRUE, NOW(), $4::jsonb)
+       ON CONFLICT (business_id, channel, provider, address)
+       DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         connection_status = 'connected',
+         is_active = TRUE,
+         verified_at = NOW(),
+         metadata = EXCLUDED.metadata,
+         updated_at = NOW()`,
+      [
+        businessId,
+        profile.email_sender_name || senderAddress,
+        senderAddress,
+        JSON.stringify({ domain: domainName }),
+      ],
+    );
+  } else {
+    await pool.query(
+      `UPDATE business_communication_channels
+       SET connection_status = 'disconnected',
+           is_active = FALSE,
+           updated_at = NOW()
+       WHERE business_id = $1
+         AND channel = 'email'
+         AND provider = 'resend'`,
+      [businessId],
+    );
+  }
+
+  return profile;
 }
 
 async function refreshDomain(businessId, domainId, domainName) {
@@ -172,6 +221,22 @@ export async function createBusinessEmailDomainController(req, res) {
       return res.status(400).json({
         success: false,
         message: "Enter a valid business email address before creating its domain.",
+      });
+    }
+
+    const consumerMailboxDomains = new Set([
+      "gmail.com", "googlemail.com",
+      "yahoo.com", "yahoo.co.uk", "ymail.com", "rocketmail.com",
+      "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
+      "icloud.com", "me.com", "mac.com",
+      "aol.com", "proton.me", "protonmail.com",
+      "gmx.com", "mail.com",
+    ]);
+
+    if (consumerMailboxDomains.has(domainName)) {
+      return res.status(400).json({
+        success: false,
+        message: "Resend requires a domain you own. Connect Gmail for a personal mailbox, or use an email address on your business domain.",
       });
     }
 
