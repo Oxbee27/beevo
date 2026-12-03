@@ -86,6 +86,8 @@ function createCaptureHarness({
     unit_count: 1,
     unit_rate_kobo: "10",
     amount_kobo: "10",
+    provider_unit_rate_kobo: "6",
+    markup_unit_rate_kobo: "4",
     status: "reserved",
   },
   wallet = { id: "wallet-7", balance_kobo: "1000" },
@@ -120,6 +122,10 @@ function createCaptureHarness({
 
       if (normalized.startsWith("INSERT INTO wallet_transactions")) {
         return { rows: [{ id: "ledger-101" }], rowCount: 1 };
+      }
+
+      if (normalized.startsWith("INSERT INTO platform_communication_ledger")) {
+        return { rows: [{ id: "platform-ledger-101" }], rowCount: 1 };
       }
 
       if (normalized.startsWith("UPDATE wallet_reservations")) {
@@ -338,6 +344,31 @@ describe("Communication billing service", () => {
           query.startsWith("INSERT INTO wallet_transactions"),
         ),
       ).toBe(true);
+
+      const accountingCall = harness.client.query.mock.calls.find(
+        ([sql]) => sql.includes("INSERT INTO platform_communication_ledger"),
+      );
+
+      expect(accountingCall).toBeDefined();
+      expect(accountingCall[1].slice(0, 9)).toEqual([
+        "reservation-101",
+        "ledger-101",
+        "7",
+        "email",
+        1,
+        "10",
+        "6",
+        "4",
+        "configured_rate",
+      ]);
+
+      const accountingMetadata = JSON.parse(accountingCall[1][9]);
+      expect(accountingMetadata).toMatchObject({
+        source: "communication_billing",
+        providerUnitRateKobo: "6",
+        markupUnitRateKobo: "4",
+      });
+
       expect(
         harness.queries.some((query) =>
           query.includes("SET status = 'captured'"),

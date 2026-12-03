@@ -5,6 +5,11 @@ export async function getPlatformOverview() {
   return result.data
 }
 
+export async function getPlatformFinancialOverview() {
+  const result = await apiRequest('/platform/financial-overview')
+  return result.data
+}
+
 export async function getCommunicationPricing() {
   const result = await apiRequest('/platform/communication-pricing')
   return result.data

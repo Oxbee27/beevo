@@ -102,6 +102,8 @@ export async function reserveCommunicationFunds(db, message) {
           SELECT
             'whatsapp'::VARCHAR AS channel,
             'message'::VARCHAR AS unit_name,
+            provider_rate_kobo,
+            markup_kobo,
             rate_kobo
           FROM communication_whatsapp_category_rates
           WHERE category = $1
@@ -114,7 +116,12 @@ export async function reserveCommunicationFunds(db, message) {
     } else {
       rateResult = await client.query(
         `
-          SELECT channel, unit_name, rate_kobo
+          SELECT
+            channel,
+            unit_name,
+            provider_rate_kobo,
+            markup_kobo,
+            rate_kobo
           FROM communication_channel_rates
           WHERE channel = $1
             AND enabled = TRUE
@@ -148,6 +155,27 @@ export async function reserveCommunicationFunds(db, message) {
     }
 
     const unitRate = BigInt(rate.rate_kobo);
+
+    const providerUnitRate = rate.provider_rate_kobo == null
+      ? null
+      : BigInt(rate.provider_rate_kobo);
+
+    const markupUnitRate = rate.markup_kobo == null
+      ? null
+      : BigInt(rate.markup_kobo);
+
+    if (
+      providerUnitRate !== null &&
+      markupUnitRate !== null &&
+      providerUnitRate + markupUnitRate !== unitRate
+    ) {
+      throw billingError(
+        "The communication pricing configuration is inconsistent.",
+        "INVALID_COMMUNICATION_RATE",
+        500,
+      );
+    }
+
     const amount = unitRate * BigInt(unitCount);
     const maximumBigInt = 9223372036854775807n;
 
@@ -222,9 +250,11 @@ export async function reserveCommunicationFunds(db, message) {
           unit_rate_kobo,
           amount_kobo,
           rate_category,
+          provider_unit_rate_kobo,
+          markup_unit_rate_kobo,
           status
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'reserved')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'reserved')
         ON CONFLICT (business_id, message_id, attempt_number)
         DO NOTHING
         RETURNING id, amount_kobo, status
@@ -239,6 +269,8 @@ export async function reserveCommunicationFunds(db, message) {
         unitRate.toString(),
         amount.toString(),
         rateCategory,
+        providerUnitRate?.toString() ?? null,
+        markupUnitRate?.toString() ?? null,
       ],
     );
 
@@ -248,7 +280,8 @@ export async function reserveCommunicationFunds(db, message) {
       const existing = await client.query(
         `
           SELECT id, amount_kobo, status, channel, unit_count,
-                 unit_rate_kobo, rate_category
+                 unit_rate_kobo, rate_category,
+                 provider_unit_rate_kobo, markup_unit_rate_kobo
           FROM wallet_reservations
           WHERE business_id = $1
             AND message_id = $2
@@ -271,7 +304,13 @@ export async function reserveCommunicationFunds(db, message) {
         (reservation.rate_category ?? null) !== rateCategory ||
         Number(reservation.unit_count) !== unitCount ||
         BigInt(reservation.unit_rate_kobo) !== unitRate ||
-        BigInt(reservation.amount_kobo) !== amount
+        BigInt(reservation.amount_kobo) !== amount ||
+        (reservation.provider_unit_rate_kobo == null
+          ? null
+          : BigInt(reservation.provider_unit_rate_kobo)) !== providerUnitRate ||
+        (reservation.markup_unit_rate_kobo == null
+          ? null
+          : BigInt(reservation.markup_unit_rate_kobo)) !== markupUnitRate
       ) {
         throw billingError(
           "The communication attempt already has a conflicting billing reservation.",
@@ -456,6 +495,66 @@ export async function captureCommunicationReservation(
       reservation.id,
     ],
   );
+
+  const providerUnitRate = reservation.provider_unit_rate_kobo == null
+    ? null
+    : BigInt(reservation.provider_unit_rate_kobo);
+
+  const estimatedProviderCost = providerUnitRate === null
+    ? null
+    : providerUnitRate * BigInt(reservation.unit_count);
+
+  const estimatedGrossMargin = estimatedProviderCost === null
+    ? null
+    : amount - estimatedProviderCost;
+
+  const accountingResult = await client.query(
+    `
+      INSERT INTO platform_communication_ledger (
+        reservation_id,
+        wallet_transaction_id,
+        business_id,
+        channel,
+        unit_count,
+        gross_revenue_kobo,
+        estimated_provider_cost_kobo,
+        estimated_gross_margin_kobo,
+        cost_basis,
+        metadata
+      )
+      VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10::JSONB
+      )
+      ON CONFLICT (reservation_id) DO NOTHING
+      RETURNING id
+    `,
+    [
+      reservation.id,
+      ledgerResult.rows[0].id,
+      message.business_id,
+      reservation.channel,
+      Number(reservation.unit_count),
+      amount.toString(),
+      estimatedProviderCost?.toString() ?? null,
+      estimatedGrossMargin?.toString() ?? null,
+      estimatedProviderCost === null ? "unavailable" : "configured_rate",
+      JSON.stringify({
+        source: "communication_billing",
+        reservationId: String(reservation.id),
+        walletTransactionId: String(ledgerResult.rows[0].id),
+        providerUnitRateKobo: providerUnitRate?.toString() ?? null,
+        markupUnitRateKobo: reservation.markup_unit_rate_kobo == null
+          ? null
+          : String(reservation.markup_unit_rate_kobo),
+      }),
+    ],
+  );
+
+  if (accountingResult.rowCount !== 1) {
+    throw new Error(
+      "Beevo could not record the platform communication accounting entry.",
+    );
+  }
 
   const reservationUpdate = await client.query(
     `

@@ -394,3 +394,20 @@
     gap: 5px;
   }
 }
+
+
+.platform-finance-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 20px;
+}
+
+.platform-finance-grid .platform-stat-card strong {
+  font-size: clamp(21px, 2.5vw, 29px);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .platform-finance-grid {
+    grid-template-columns: 1fr;
+  }
+}

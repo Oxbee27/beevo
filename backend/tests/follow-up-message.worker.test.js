@@ -84,19 +84,23 @@ function createHarness({
               rows: [{
                 channel: "whatsapp",
                 unit_name: "message",
+                provider_rate_kobo: "1",
+                markup_kobo: "0",
                 rate_kobo: "1",
               }],
               rowCount: 1,
             };
       }
 
-      if (normalized.startsWith("SELECT channel, unit_name, rate_kobo FROM communication_channel_rates")) {
+      if (normalized.startsWith("SELECT channel, unit_name, provider_rate_kobo, markup_kobo, rate_kobo FROM communication_channel_rates")) {
         return billingRateUnavailable
           ? { rows: [], rowCount: 0 }
           : {
               rows: [{
                 channel: values[0],
                 unit_name: values[0] === "sms" ? "segment" : "message",
+                provider_rate_kobo: "1",
+                markup_kobo: "0",
                 rate_kobo: "1",
               }],
               rowCount: 1,
@@ -130,6 +134,8 @@ function createHarness({
           unit_rate_kobo: values[6],
           amount_kobo: values[7],
           rate_category: values[8],
+          provider_unit_rate_kobo: values[9],
+          markup_unit_rate_kobo: values[10],
           status: "reserved",
         };
 
@@ -163,6 +169,10 @@ function createHarness({
 
       if (normalized.startsWith("INSERT INTO wallet_transactions")) {
         return { rows: [{ id: "ledger-101" }], rowCount: 1 };
+      }
+
+      if (normalized.startsWith("INSERT INTO platform_communication_ledger")) {
+        return { rows: [{ id: "platform-ledger-101" }], rowCount: 1 };
       }
 
       if (normalized.startsWith("UPDATE wallet_reservations") && normalized.includes("SET status = 'captured'")) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   getPlatformOverview,
+  getPlatformFinancialOverview,
   getCommunicationPricing,
   updateCommunicationPricing,
 } from '../services/platform.service.js'
@@ -43,6 +44,7 @@ function makePricingRows(data) {
 function PlatformPage() {
   const navigate = useNavigate()
   const [overview, setOverview] = useState(null)
+  const [financials, setFinancials] = useState(null)
   const [administrator, setAdministrator] = useState(null)
   const [pricingRows, setPricingRows] = useState([])
   const [history, setHistory] = useState([])
@@ -61,14 +63,16 @@ function PlatformPage() {
     setAccessDenied(false)
 
     try {
-      const [data, pricing] = await Promise.all([
+      const [data, pricing, finance] = await Promise.all([
         getPlatformOverview(),
         getCommunicationPricing(),
+        getPlatformFinancialOverview(),
       ])
       setOverview(data.overview)
       setAdministrator(data.administrator)
       setPricingRows(makePricingRows(pricing))
       setHistory(pricing.history || [])
+      setFinancials(finance)
     } catch (requestError) {
       if (requestError.status === 403) {
         setAccessDenied(true)
@@ -205,6 +209,67 @@ function PlatformPage() {
           <strong>{overview?.platform_administrators ?? '—'}</strong>
           <small>Active global administrators</small>
         </article>
+      </section>
+
+      <section className="platform-section">
+        <span className="platform-eyebrow">BEEVO FINANCIAL ACCOUNTING</span>
+        <h2>Communication finances</h2>
+        <p>
+          Revenue represents captured communication charges. Provider costs and
+          gross margin are estimates based on the pricing configuration saved
+          when each reservation was created.
+        </p>
+
+        <div className="platform-stat-grid platform-finance-grid">
+          <article className="platform-stat-card">
+            <span>Communication revenue</span>
+            <strong>
+              {money(Number(financials?.communication_revenue_kobo || 0) / 100)}
+            </strong>
+            <small>Captured charges collected from business wallets</small>
+          </article>
+
+          <article className="platform-stat-card">
+            <span>Estimated provider costs</span>
+            <strong>
+              {money(Number(financials?.estimated_provider_cost_kobo || 0) / 100)}
+            </strong>
+            <small>Based on saved provider-rate snapshots</small>
+          </article>
+
+          <article className="platform-stat-card">
+            <span>Estimated gross margin</span>
+            <strong>
+              {money(Number(financials?.estimated_gross_margin_kobo || 0) / 100)}
+            </strong>
+            <small>Revenue less estimated provider costs</small>
+          </article>
+
+          <article className="platform-stat-card">
+            <span>Outstanding wallet balances</span>
+            <strong>
+              {money(Number(financials?.outstanding_wallet_balance_kobo || 0) / 100)}
+            </strong>
+            <small>Unspent business wallet balances; not platform revenue</small>
+          </article>
+
+          <article className="platform-stat-card">
+            <span>Reserved communication funds</span>
+            <strong>
+              {money(Number(financials?.reserved_communication_funds_kobo || 0) / 100)}
+            </strong>
+            <small>Included within outstanding wallet balances</small>
+          </article>
+
+          <article className="platform-stat-card">
+            <span>Communications captured</span>
+            <strong>{financials?.captured_communications ?? '—'}</strong>
+            <small>
+              {financials?.cost_estimate_count ?? 0} with cost estimates ·{' '}
+              {financials?.unestimated_cost_count ?? 0} without historical cost data
+            </small>
+          </article>
+        </div>
       </section>
 
       <section className="platform-section">

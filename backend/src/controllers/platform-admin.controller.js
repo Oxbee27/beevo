@@ -29,6 +29,63 @@ export async function getPlatformOverviewController(req, res, next) {
 }
 
 
+export async function getPlatformFinancialOverviewController(req, res, next) {
+  try {
+    const result = await pool.query(`
+      SELECT
+        (
+          SELECT COALESCE(SUM(gross_revenue_kobo), 0)::TEXT
+          FROM platform_communication_ledger
+        ) AS communication_revenue_kobo,
+
+        (
+          SELECT COALESCE(SUM(estimated_provider_cost_kobo), 0)::TEXT
+          FROM platform_communication_ledger
+        ) AS estimated_provider_cost_kobo,
+
+        (
+          SELECT COALESCE(SUM(estimated_gross_margin_kobo), 0)::TEXT
+          FROM platform_communication_ledger
+        ) AS estimated_gross_margin_kobo,
+
+        (
+          SELECT COUNT(*)::TEXT
+          FROM platform_communication_ledger
+        ) AS captured_communications,
+
+        (
+          SELECT COUNT(*)::TEXT
+          FROM platform_communication_ledger
+          WHERE cost_basis = 'configured_rate'
+        ) AS cost_estimate_count,
+
+        (
+          SELECT COUNT(*)::TEXT
+          FROM platform_communication_ledger
+          WHERE cost_basis = 'unavailable'
+        ) AS unestimated_cost_count,
+
+        (
+          SELECT COALESCE(SUM(balance_kobo), 0)::TEXT
+          FROM business_wallets
+        ) AS outstanding_wallet_balance_kobo,
+
+        (
+          SELECT COALESCE(SUM(amount_kobo), 0)::TEXT
+          FROM wallet_reservations
+          WHERE status = 'reserved'
+        ) AS reserved_communication_funds_kobo
+    `);
+
+    return res.status(200).json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 const PRICING_CATEGORIES = new Set([
   "marketing",
   "utility",

@@ -147,4 +147,53 @@ describe("Beevo platform administration authorization", () => {
       },
     });
   });
+
+  it("returns the platform financial overview to an active platform administrator", async () => {
+    const financialOverview = {
+      communication_revenue_kobo: "12500",
+      estimated_provider_cost_kobo: "8000",
+      estimated_gross_margin_kobo: "4500",
+      captured_communications: "12",
+      cost_estimate_count: "10",
+      unestimated_cost_count: "2",
+      outstanding_wallet_balance_kobo: "50000",
+      reserved_communication_funds_kobo: "3000",
+    };
+
+    databaseQuery.mockImplementation(async (sql) => {
+      if (sql.includes("token_version")) {
+        return {
+          rowCount: 1,
+          rows: [{
+            id: "7",
+            business_id: "8",
+            role: "owner",
+            is_active: true,
+            token_version: 0,
+          }],
+        };
+      }
+
+      if (sql.includes("FROM platform_admins") && !sql.includes("COUNT(*)")) {
+        return { rowCount: 1, rows: [{ user_id: "7" }] };
+      }
+
+      if (sql.includes("FROM platform_communication_ledger")) {
+        return { rowCount: 1, rows: [financialOverview] };
+      }
+
+      throw new Error("Unexpected database query in platform financial overview test.");
+    });
+
+    const response = await request(app)
+      .get("/platform/financial-overview")
+      .set("Authorization", `Bearer ${createToken()}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      success: true,
+      data: financialOverview,
+    });
+  });
+
 });
