@@ -155,16 +155,14 @@ export default function CustomerProfilePage() {
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
+  const [preferencesError, setPreferencesError] = useState('')
   const [message, setMessage] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
   const loadProfile = useCallback(async () => {
     try {
-      const [customerData, preferenceData] = await Promise.all([
-        getCustomer(id),
-        getCustomerCommunicationPreferences(id),
-      ])
+      const customerData = await getCustomer(id)
 
       setCustomer(customerData)
       setForm({
@@ -174,8 +172,24 @@ export default function CustomerProfilePage() {
         notes: customerData.notes || '',
       })
 
+      let preferenceData = []
+
+      try {
+        const result = await getCustomerCommunicationPreferences(id)
+        preferenceData = Array.isArray(result) ? result : []
+        setPreferencesError('')
+      } catch (preferenceError) {
+        setPreferencesError(
+          preferenceError.message ||
+            'Saved communication preferences could not be loaded. You can still select and save a preference.',
+        )
+      }
+
       const mapped = channels.map((channel) => {
-        const existing = preferenceData.find((item) => item.channel === channel.id)
+        const existing = preferenceData.find(
+          (item) => item.channel === channel.id,
+        )
+
         return existing || {
           channel: channel.id,
           consent_status: 'unknown',
@@ -397,6 +411,12 @@ export default function CustomerProfilePage() {
             Record the customer's permission before sending messages through each channel.
           </p>
         </div>
+
+        {preferencesError && (
+          <p role="alert" className="rounded-lg bg-peach-sand/60 p-3 text-sm text-inkberry">
+            {preferencesError} The dropdowns below start at Not recorded.
+          </p>
+        )}
 
         {preferences.map((preference) => {
           const channel = channels.find((item) => item.id === preference.channel)

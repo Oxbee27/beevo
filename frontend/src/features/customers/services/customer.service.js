@@ -1,8 +1,22 @@
 import { apiRequest } from '../../../services/api/api-client.js'
 
-export async function getCustomers() {
+export async function getCustomerDirectory() {
   const result = await apiRequest('/customers')
-  return result.data.customers || []
+  const customers = Array.isArray(result.data?.customers)
+    ? result.data.customers
+    : []
+
+  return {
+    customers,
+    count: Number.isFinite(result.count)
+      ? result.count
+      : customers.length,
+  }
+}
+
+export async function getCustomers() {
+  const result = await getCustomerDirectory()
+  return result.customers
 }
 
 export async function getCustomer(id) {

@@ -8,7 +8,7 @@ import {
 } from '../services/offline-customer-queue.service.js'
 import {
   createCustomer,
-  getCustomers,
+  getCustomerDirectory,
 } from '../services/customer.service.js'
 
 function formatDate(value) {
@@ -243,6 +243,7 @@ function AddCustomerDialog({ onClose, onCreated, businessId }) {
 export default function CustomersPage() {
   const { user } = useAuth()
   const [customers, setCustomers] = useState([])
+  const [totalCustomers, setTotalCustomers] = useState(null)
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -252,6 +253,7 @@ export default function CustomersPage() {
   const loadCustomers = useCallback(async ({ queued = false } = {}) => {
     setError('')
     let serverCustomers = []
+    let serverCustomerCount = null
     let serverError = null
     let syncError = null
     let pending = []
@@ -264,7 +266,9 @@ export default function CustomersPage() {
     }
 
     try {
-      serverCustomers = await getCustomers()
+      const directory = await getCustomerDirectory()
+      serverCustomers = directory.customers
+      serverCustomerCount = directory.count
     } catch (err) {
       serverError = err
     }
@@ -287,11 +291,19 @@ export default function CustomersPage() {
 
     if (synced > 0) {
       try {
-        serverCustomers = await getCustomers()
+        const directory = await getCustomerDirectory()
+        serverCustomers = directory.customers
+        serverCustomerCount = directory.count
       } catch (err) {
         serverError = err
       }
     }
+
+    setTotalCustomers(
+      serverCustomerCount === null
+        ? null
+        : serverCustomerCount + pending.length,
+    )
 
     setCustomers([
       ...serverCustomers,
@@ -377,7 +389,9 @@ export default function CustomersPage() {
         <section className="min-w-0 rounded-xl border border-inkberry/10 bg-white p-4 sm:p-5">
           <p className="text-sm text-inkberry/55">Total customers</p>
           <p className="mt-2 text-3xl font-semibold tabular-nums text-inkberry">
-            {loading ? '—' : customers.length.toLocaleString('en-NG')}
+            {loading || totalCustomers === null
+              ? '—'
+              : totalCustomers.toLocaleString('en-NG')}
           </p>
           <p className="mt-1 text-xs text-inkberry/45">Customers in this workspace</p>
         </section>
