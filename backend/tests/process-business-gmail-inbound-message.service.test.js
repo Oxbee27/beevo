@@ -105,7 +105,7 @@ describe("Business Gmail inbound message processing", () => {
     const channelCheck = db.queries.find(({ sql }) =>
       sql.includes("FROM business_communication_channels"),
     );
-    expect(channelCheck.values).toEqual(["12", "7"]);
+    expect(channelCheck.values).toEqual(["12", "7", "google_gmail"]);
 
     const conversationInsert = db.queries.find(({ sql }) =>
       sql.includes("INSERT INTO business_conversations"),

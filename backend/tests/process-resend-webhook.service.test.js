@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
+const { connect, processResendInboundEmail } = vi.hoisted(() => ({
+  connect: vi.fn(),
+  processResendInboundEmail: vi.fn(),
+}));
 
 vi.mock("../src/config/database.js", () => ({
   default: { connect },
+}));
+
+vi.mock("../src/services/process-resend-inbound-email.service.js", () => ({
+  processResendInboundEmail,
 }));
 
 import { processResendWebhookEvent } from "../src/services/process-resend-webhook.service.js";
@@ -409,5 +416,32 @@ describe("Resend webhook event processor", () => {
 
     expect(calls.some(({ sql }) => sql === "ROLLBACK")).toBe(true);
     expect(calls.some(({ sql }) => sql === "COMMIT")).toBe(false);
+  });
+
+  it("routes received email events to the Resend inbound processor", async () => {
+    const { calls } = createHarness();
+
+    processResendInboundEmail.mockResolvedValue({
+      status: "received",
+      stored: true,
+    });
+
+    const result = await processResendWebhookEvent({
+      eventId: "evt_received_101",
+      event: makeEvent("email.received"),
+    });
+
+    expect(processResendInboundEmail).toHaveBeenCalledOnce();
+    expect(processResendInboundEmail).toHaveBeenCalledWith({
+      providerEmailId: "resend-email-101",
+    });
+    expect(result).toMatchObject({ status: "received" });
+    expect(calls.some(({ sql }) =>
+      sql.startsWith("UPDATE follow_up_messages")
+    )).toBe(false);
+    expect(calls.some(({ sql }) =>
+      sql.startsWith("UPDATE resend_webhook_events")
+    )).toBe(true);
+    expect(calls.some(({ sql }) => sql === "COMMIT")).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import { processResendInboundEmail } from "./process-resend-inbound-email.service.js";
 
 const DELIVERY_EVENTS = new Set([
   "email.delivered",
@@ -257,10 +258,20 @@ export async function processResendWebhookEvent({ eventId, event }) {
         : null;
     }
 
-    const processingResult = await applyResendDeliveryStatus(
-      client,
-      { providerMessageId, eventType, eventCreatedAt },
-    );
+    let processingResult;
+
+    if (eventType === "email.received") {
+      const inboundResult = await processResendInboundEmail({
+        providerEmailId: providerMessageId,
+      });
+
+      processingResult = inboundResult.status;
+    } else {
+      processingResult = await applyResendDeliveryStatus(
+        client,
+        { providerMessageId, eventType, eventCreatedAt },
+      );
+    }
 
     await client.query(
       `

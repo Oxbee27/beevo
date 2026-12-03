@@ -24,12 +24,14 @@ export async function processBusinessGmailInboundMessage({
   messageType = "text",
   receivedAt,
   metadata = {},
+  provider = "google_gmail",
   db = pool,
 }) {
   if (
     !/^[1-9]\d*$/.test(String(businessId ?? "")) ||
     !/^[1-9]\d*$/.test(String(channelConnectionId ?? "")) ||
     !validEmail(senderEmail) ||
+    !["google_gmail", "resend"].includes(provider) ||
     typeof providerMessageId !== "string" ||
     !providerMessageId.trim()
   ) {
@@ -60,11 +62,11 @@ export async function processBusinessGmailInboundMessage({
        WHERE id = $1
          AND business_id = $2
          AND channel = 'email'
-         AND provider = 'google_gmail'
+         AND provider = $3
          AND connection_status = 'connected'
          AND is_active = TRUE
        FOR SHARE`,
-      [String(channelConnectionId), String(businessId)],
+      [String(channelConnectionId), String(businessId), provider],
     );
 
     if (channelResult.rowCount === 0) {
