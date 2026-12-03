@@ -10,11 +10,17 @@ const mocks = vi.hoisted(() => ({
   getPendingConversation: vi.fn(),
   classifyConversation: vi.fn(),
   sendConversationReply: vi.fn(),
+  getCustomers: vi.fn(),
+  getBusinessGmailConnection: vi.fn(),
   useAuth: vi.fn(),
 }))
 
 vi.mock('../../../context/AuthContext.jsx', () => ({
   useAuth: mocks.useAuth,
+}))
+
+vi.mock('../../customers/services/customer.service.js', () => ({
+  getCustomers: mocks.getCustomers,
 }))
 
 vi.mock('../services/communication.service.js', () => ({
@@ -24,6 +30,7 @@ vi.mock('../services/communication.service.js', () => ({
   getPendingConversation: mocks.getPendingConversation,
   classifyConversation: mocks.classifyConversation,
   sendConversationReply: mocks.sendConversationReply,
+  getBusinessGmailConnection: mocks.getBusinessGmailConnection,
 }))
 
 const conversationList = {
@@ -122,6 +129,16 @@ describe('ConversationWorkspace replies', () => {
     mocks.getConversations.mockResolvedValue(conversationList)
     mocks.getConversation.mockResolvedValue(makeDetail())
     mocks.getPendingConversations.mockResolvedValue({ conversations: [] })
+    mocks.getCustomers.mockResolvedValue([
+      {
+        id: 7,
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        phone: '08012345678',
+      },
+    ])
+    mocks.getBusinessGmailConnection.mockResolvedValue(null)
+    mocks.classifyConversation.mockResolvedValue({})
     mocks.sendConversationReply.mockResolvedValue({ message: 'Reply queued' })
   })
 
@@ -248,4 +265,67 @@ describe('ConversationWorkspace replies', () => {
       'You do not have permission to reply to this conversation.',
     )
   })
+
+  it('allows an owner to link a conversation to an existing customer', async () => {
+    const user = userEvent.setup()
+    const detail = makeDetail('email')
+
+    mocks.useAuth.mockReturnValue({
+      user: { id: 10, role: 'owner' },
+    })
+    mocks.getCustomers.mockResolvedValue([
+      {
+        id: 7,
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        phone: '08012345678',
+      },
+    ])
+
+    await openConversation('email', detail)
+
+    expect(
+      await screen.findByText(/Linking does not grant communication consent/i),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByLabelText('Select customer'),
+      '7',
+    )
+
+    const linkedDetail = {
+      ...detail,
+      conversation: {
+        ...detail.conversation,
+        customer_id: 7,
+      },
+    }
+
+    mocks.getConversation.mockResolvedValue(linkedDetail)
+
+    await user.click(screen.getByRole('button', { name: 'Link customer' }))
+
+    await waitFor(() => {
+      expect(mocks.classifyConversation).toHaveBeenCalledWith(
+        41,
+        'business',
+        7,
+      )
+    })
+
+    expect(
+      await screen.findByText(/Conversation linked to Ada Lovelace/i),
+    ).toBeInTheDocument()
+  })
+
+  it('does not show customer-linking controls to staff', async () => {
+    await openConversation('email')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Link this conversation to a customer',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
 })

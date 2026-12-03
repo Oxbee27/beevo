@@ -77,10 +77,16 @@ export async function getPendingConversation(id) {
   return result.data
 }
 
-export async function classifyConversation(id, classification) {
+export async function classifyConversation(id, classification, customerId) {
+  const payload = { classification }
+
+  if (customerId !== undefined && customerId !== null) {
+    payload.customerId = customerId
+  }
+
   const result = await apiRequest(`/conversations/${id}/classification`, {
     method: 'PATCH',
-    body: JSON.stringify({ classification }),
+    body: JSON.stringify(payload),
   })
   return result.data
 }

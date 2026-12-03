@@ -87,6 +87,13 @@ export default function ConversationWorkspace() {
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [conversationDetail, setConversationDetail] = useState(null)
   const [conversationDetailLoading, setConversationDetailLoading] = useState(false)
+  const [linkCustomerSearch, setLinkCustomerSearch] = useState('')
+  const [linkCustomerId, setLinkCustomerId] = useState('')
+  const [linkingCustomer, setLinkingCustomer] = useState(false)
+  const [linkCustomerError, setLinkCustomerError] = useState('')
+  const [linkCustomerSuccess, setLinkCustomerSuccess] = useState('')
+  const [customersLoading, setCustomersLoading] = useState(true)
+  const [customersError, setCustomersError] = useState('')
   const [replyBody, setReplyBody] = useState('')
   const [replySubject, setReplySubject] = useState('')
   const [replyTemplateKey, setReplyTemplateKey] = useState('')
@@ -164,16 +171,37 @@ export default function ConversationWorkspace() {
     let active = true
     async function loadEmailComposerData() {
       setComposeLoading(true)
+      setCustomersLoading(true)
+
+      void getCustomers()
+        .then((result) => {
+          if (!active) return
+          setCustomers(
+            Array.isArray(result) ? result : result?.customers || [],
+          )
+          setCustomersError('')
+        })
+        .catch((error) => {
+          if (!active) return
+          setCustomers([])
+          setCustomersError(
+            error.message || 'Unable to load customers for linking.',
+          )
+        })
+        .finally(() => {
+          if (active) setCustomersLoading(false)
+        })
+
       try {
-        const [customerResult, connectionResult] = await Promise.all([
-          getCustomers(),
-          getBusinessGmailConnection(),
-        ])
-        if (!active) return
-        setCustomers(Array.isArray(customerResult) ? customerResult : customerResult?.customers || [])
-        setGmailConnection(connectionResult || null)
+        const connection = await getBusinessGmailConnection()
+        if (active) setGmailConnection(connection || null)
       } catch (error) {
-        if (active) setComposeError(error.message || 'Unable to load email composition details.')
+        if (active) {
+          setGmailConnection(null)
+          setComposeError(
+            error.message || 'Unable to load email composition details.',
+          )
+        }
       } finally {
         if (active) setComposeLoading(false)
       }
@@ -220,12 +248,80 @@ export default function ConversationWorkspace() {
     setConversationDetail(null)
     setConversationDetailLoading(true)
     setConversationError('')
+    setLinkCustomerId('')
+    setLinkCustomerSearch('')
+    setLinkCustomerError('')
+    setLinkCustomerSuccess('')
+
     try {
-      setConversationDetail(await getConversation(id))
+      const detail = await getConversation(id)
+      setConversationDetail(detail)
+
+      const conversation = detail?.conversation
+      if (conversation?.customer_id) {
+        setLinkCustomerId(String(conversation.customer_id))
+      } else {
+        const sender = String(conversation?.contact_identifier || '')
+          .trim()
+          .toLowerCase()
+
+        const match = customers.find(
+          (customer) =>
+            String(customer.email || '').trim().toLowerCase() === sender,
+        )
+
+        if (match) {
+          setLinkCustomerId(String(match.id))
+          setLinkCustomerSearch(match.name || match.email || '')
+        }
+      }
     } catch (error) {
       setConversationError(error.message || 'Unable to open this conversation.')
     } finally {
       setConversationDetailLoading(false)
+    }
+  }
+
+  async function handleLinkCustomer() {
+    if (!isOwner || !selectedConversation || linkingCustomer) return
+
+    const customer = customers.find(
+      (item) => String(item.id) === String(linkCustomerId),
+    )
+
+    if (!customer) {
+      setLinkCustomerError('Choose a customer before linking this conversation.')
+      return
+    }
+
+    setLinkingCustomer(true)
+    setLinkCustomerError('')
+    setLinkCustomerSuccess('')
+
+    try {
+      await classifyConversation(
+        selectedConversation,
+        'business',
+        customer.id,
+      )
+
+      const [detail] = await Promise.all([
+        getConversation(selectedConversation),
+        loadConversations(),
+      ])
+
+      setConversationDetail(detail)
+      setLinkCustomerSuccess(
+        `Conversation linked to ${customer.name || customer.email || 'the selected customer'}.`,
+      )
+      setLinkCustomerId('')
+      setLinkCustomerSearch('')
+    } catch (error) {
+      setLinkCustomerError(
+        error.message || 'Unable to link this conversation to the selected customer.',
+      )
+    } finally {
+      setLinkingCustomer(false)
     }
   }
 
@@ -646,11 +742,143 @@ export default function ConversationWorkspace() {
                       </p>
                     </div>
                     <button type="button"
-                      onClick={() => { setSelectedConversation(null); setConversationDetail(null) }}
+                      onClick={() => {
+                        setSelectedConversation(null)
+                        setConversationDetail(null)
+                        setLinkCustomerId('')
+                        setLinkCustomerSearch('')
+                        setLinkCustomerError('')
+                        setLinkCustomerSuccess('')
+                      }}
                       className="text-sm font-semibold text-inkberry/55">
                       Close
                     </button>
                   </div>
+
+                  {isOwner && (
+                    <section className="mt-4 space-y-3 rounded-xl border border-inkberry/10 bg-white p-4">
+                      {conversationDetail.conversation?.customer_id ? (
+                        <div>
+                          <h4 className="text-sm font-semibold text-inkberry">
+                            Customer linked
+                          </h4>
+                          <p className="mt-1 text-sm text-inkberry/60">
+                            {(() => {
+                              const linked = customers.find(
+                                (item) =>
+                                  String(item.id) ===
+                                  String(conversationDetail.conversation.customer_id),
+                              )
+                              return linked
+                                ? `${linked.name || 'Customer'}${linked.email ? ` — ${linked.email}` : ''}`
+                                : `Customer #${conversationDetail.conversation.customer_id}`
+                            })()}
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <h4 className="text-sm font-semibold text-inkberry">
+                              Link this conversation to a customer
+                            </h4>
+                            <p className="mt-1 text-xs leading-5 text-inkberry/55">
+                              Choose the customer who sent this email. Linking does not grant communication consent.
+                            </p>
+                          </div>
+
+                          <label className="block">
+                            <span className="mb-1 block text-xs font-semibold text-inkberry/65">
+                              Search customers
+                            </span>
+                            <input
+                              type="search"
+                              value={linkCustomerSearch}
+                              onChange={(event) => {
+                                setLinkCustomerSearch(event.target.value)
+                                setLinkCustomerId('')
+                                setLinkCustomerError('')
+                              }}
+                              placeholder="Search by name, email or phone"
+                              className="w-full rounded-lg border border-inkberry/15 px-3 py-2.5 text-sm text-inkberry outline-none focus:border-inkberry"
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="mb-1 block text-xs font-semibold text-inkberry/65">
+                              Select customer
+                            </span>
+                            <select
+                              value={linkCustomerId}
+                              onChange={(event) => {
+                                setLinkCustomerId(event.target.value)
+                                setLinkCustomerError('')
+                              }}
+                              disabled={customersLoading || linkingCustomer}
+                              className="w-full rounded-lg border border-inkberry/15 bg-white px-3 py-2.5 text-sm text-inkberry disabled:opacity-60"
+                            >
+                              <option value="">Choose a customer</option>
+                              {customers
+                                .filter((customer) => {
+                                  const term = linkCustomerSearch.trim().toLowerCase()
+                                  if (!term) return true
+                                  return [customer.name, customer.email, customer.phone]
+                                    .some((value) => value?.toLowerCase().includes(term))
+                                })
+                                .map((customer) => (
+                                  <option key={customer.id} value={customer.id}>
+                                    {customer.name || 'Unnamed customer'}
+                                    {customer.email ? ` — ${customer.email}` : ''}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+
+                          {customersLoading && (
+                            <p className="text-xs text-inkberry/55">
+                              Loading customers…
+                            </p>
+                          )}
+
+                          {customersError && (
+                            <p role="alert" className="text-sm text-red-700">
+                              {customersError}
+                            </p>
+                          )}
+
+                          {!customersLoading && !customersError && customers.length === 0 && (
+                            <p className="text-xs leading-5 text-inkberry/55">
+                              No customers are available yet. Add the sender as a customer first.
+                            </p>
+                          )}
+
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs leading-5 text-inkberry/50">
+                              The selected customer must belong to this business.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void handleLinkCustomer()}
+                              disabled={!linkCustomerId || linkingCustomer || customersLoading}
+                              className="min-h-10 rounded-lg bg-inkberry px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {linkingCustomer ? 'Linking…' : 'Link customer'}
+                            </button>
+                          </div>
+                        </>
+                      )}
+
+                      {linkCustomerError && (
+                        <p role="alert" className="text-sm text-red-700">
+                          {linkCustomerError}
+                        </p>
+                      )}
+                      {linkCustomerSuccess && (
+                        <p role="status" className="text-sm text-green-700">
+                          {linkCustomerSuccess}
+                        </p>
+                      )}
+                    </section>
+                  )}
 
                   <div className="mt-4 min-w-0 max-w-full max-h-96 space-y-3 overflow-x-hidden overflow-y-auto rounded-xl bg-warm-ivory p-3">
                     {sortConversationMessages(conversationDetail.messages || []).map((message) => (
