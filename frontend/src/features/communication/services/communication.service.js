@@ -141,6 +141,18 @@ export async function disconnectBusinessGmail() {
   return apiRequest('/communications/gmail-connection', { method: 'DELETE' })
 }
 
+export async function getBusinessResendInbox() {
+  const result = await apiRequest('/communications/resend-inbox')
+  return result.data
+}
+
+export async function connectBusinessResendInbox() {
+  const result = await apiRequest('/communications/resend-inbox', {
+    method: 'POST',
+  })
+  return result.data
+}
+
 export async function getWhatsAppConnectionStatus() {
   const result = await apiRequest('/communications/whatsapp-connection')
   return result.data

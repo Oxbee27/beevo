@@ -10,6 +10,8 @@ import {
   getBusinessGmailConnection,
   createBusinessGmailAuthorization,
   disconnectBusinessGmail,
+  getBusinessResendInbox,
+  connectBusinessResendInbox,
 } from '../services/communication.service.js'
 import { loadMetaEmbeddedSignupSdk } from '../services/meta-embedded-signup.js'
 
@@ -116,6 +118,9 @@ export default function BusinessCommunicationSettingsPage() {
   const [gmailConnecting, setGmailConnecting] = useState(false)
   const [gmailDisconnecting, setGmailDisconnecting] = useState(false)
   const [showGmailDisconnectConfirmation, setShowGmailDisconnectConfirmation] = useState(false)
+  const [resendInboxConnection, setResendInboxConnection] = useState(null)
+  const [resendInboxLoading, setResendInboxLoading] = useState(true)
+  const [resendInboxConnecting, setResendInboxConnecting] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [whatsappConnection, setWhatsappConnection] = useState(null)
@@ -218,6 +223,28 @@ export default function BusinessCommunicationSettingsPage() {
       void loadGmailConnection()
     }
 
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    async function loadResendInbox() {
+      try {
+        const connection = await getBusinessResendInbox()
+        if (active) setResendInboxConnection(connection)
+      } catch {
+        if (active) {
+          setResendInboxConnection({ connected: false, status: 'unavailable' })
+        }
+      } finally {
+        if (active) setResendInboxLoading(false)
+      }
+    }
+
+    void loadResendInbox()
     return () => {
       active = false
     }
@@ -572,6 +599,36 @@ export default function BusinessCommunicationSettingsPage() {
     }
   }
 
+  async function handleResendInboxConnect() {
+    setResendInboxConnecting(true)
+    setError('')
+    setNotice('')
+
+    try {
+      const connection = await connectBusinessResendInbox()
+      setResendInboxConnection(connection)
+      setNotice('Your Beevo receiving address is ready.')
+    } catch (connectError) {
+      setError(connectError.message || 'Unable to create the Beevo receiving address.')
+    } finally {
+      setResendInboxConnecting(false)
+    }
+  }
+
+  async function handleResendInboxCopy() {
+    const address = resendInboxConnection?.address
+    if (!address) return
+
+    try {
+      await navigator.clipboard.writeText(address)
+      setNotice('Receiving address copied.')
+      setError('')
+    } catch {
+      setError('Unable to copy the address. Select the address and copy it manually.')
+      setNotice('')
+    }
+  }
+
   async function handleGmailConnect() {
     setGmailConnecting(true)
     setError('')
@@ -749,6 +806,62 @@ export default function BusinessCommunicationSettingsPage() {
               <p className="text-sm leading-5 text-amber-700">
                 Gmail connection status is temporarily unavailable. Refresh the page and try again.
               </p>
+            )}
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-inkberry/10 bg-white p-4">
+            <div>
+              <h3 className="text-sm font-semibold text-inkberry">
+                Beevo receiving address
+              </h3>
+              <p className="mt-1 text-sm leading-5 text-inkberry/60">
+                Create a free Resend-managed address for customer enquiries. Incoming messages will appear in Beevo without buying a domain or changing DNS records.
+              </p>
+            </div>
+
+            {resendInboxLoading ? (
+              <p className="text-sm text-inkberry/55">Checking receiving address…</p>
+            ) : resendInboxConnection?.connected ? (
+              <div className="space-y-2">
+                <label
+                  htmlFor="beevo-resend-receiving-address"
+                  className="block text-xs font-semibold uppercase tracking-wide text-inkberry/50"
+                >
+                  Your receiving address
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="beevo-resend-receiving-address"
+                    type="text"
+                    readOnly
+                    value={resendInboxConnection.address || ''}
+                    className="min-h-11 min-w-0 flex-1 rounded-xl border border-inkberry/15 bg-warm-ivory px-3.5 py-2.5 text-sm text-inkberry outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleResendInboxCopy}
+                    className="min-h-11 rounded-xl border border-inkberry/20 bg-white px-4 py-2.5 text-sm font-semibold text-inkberry"
+                  >
+                    Copy address
+                  </button>
+                </div>
+                <p className="text-sm leading-5 text-inkberry/60">
+                  This address receives email only. To send replies from Beevo, connect Gmail or verify a business sending domain above.
+                </p>
+              </div>
+            ) : resendInboxConnection?.status === 'unavailable' ? (
+              <p className="text-sm leading-5 text-amber-700">
+                Beevo could not check the receiving address. Refresh this page and try again.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResendInboxConnect}
+                disabled={resendInboxConnecting}
+                className="min-h-11 rounded-xl bg-inkberry px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resendInboxConnecting ? 'Creating address…' : 'Create receiving address'}
+              </button>
             )}
           </div>
         </ChannelSection>

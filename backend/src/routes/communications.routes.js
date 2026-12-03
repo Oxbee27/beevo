@@ -24,6 +24,10 @@ import {
   getBusinessGmailConnectionController,
   disconnectBusinessGmailController,
 } from "../controllers/business-gmail-connection.controller.js";
+import {
+  getBusinessResendInboxController,
+  connectBusinessResendInboxController,
+} from "../controllers/business-resend-inbox.controller.js";
 
 
 import {
@@ -70,6 +74,18 @@ router.delete(
   "/gmail-connection",
   requireOwner,
   disconnectBusinessGmailController,
+);
+
+router.get(
+  "/resend-inbox",
+  requireOwner,
+  getBusinessResendInboxController,
+);
+
+router.post(
+  "/resend-inbox",
+  requireOwner,
+  connectBusinessResendInboxController,
 );
 
 router.get(

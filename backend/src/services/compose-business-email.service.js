@@ -52,6 +52,7 @@ export async function composeBusinessEmail({
        AND channel.channel = 'email'
        AND channel.connection_status = 'connected'
        AND channel.is_active = TRUE
+       AND COALESCE(channel.metadata->>'purpose', '') <> 'inbound_only'
        AND (
          (
            channel.provider = 'resend'
