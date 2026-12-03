@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -18,20 +19,22 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const authVersionRef = useRef(0)
 
   useEffect(() => {
     let active = true
+    const restoreVersion = authVersionRef.current
 
     async function restoreSession() {
       try {
         const currentUser = await getCurrentUserService()
 
-        if (active) {
+        if (active && authVersionRef.current === restoreVersion) {
           setUser(currentUser)
         }
       } catch {
 
-        if (active) {
+        if (active && authVersionRef.current === restoreVersion) {
           setUser(null)
         }
       } finally {
@@ -49,18 +52,22 @@ export function AuthProvider({ children }) {
   }, [])
 
   const login = useCallback(async (credentials) => {
+    authVersionRef.current += 1
     const authenticatedUser = await loginService(credentials)
     setUser(authenticatedUser)
     return authenticatedUser
   }, [])
 
   const googleLogin = useCallback(async (credential) => {
+    authVersionRef.current += 1
     const authenticatedUser = await googleLoginService(credential)
     setUser(authenticatedUser)
     return authenticatedUser
   }, [])
 
   const logout = useCallback(async () => {
+    authVersionRef.current += 1
+
     try {
       await logoutService()
     } finally {

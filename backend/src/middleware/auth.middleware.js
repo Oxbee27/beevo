@@ -38,14 +38,19 @@ export async function authenticateToken(req, res, next) {
     const result = await pool.query(
       `
       SELECT
-        id,
-        business_id,
-        role,
-        is_active,
-        token_version
-      FROM users
-      WHERE id = $1
-        AND business_id = $2
+        u.id,
+        u.business_id,
+        u.name,
+        u.email,
+        u.role,
+        u.is_active,
+        u.token_version,
+        b.name AS business_name
+      FROM users u
+      JOIN businesses b
+        ON b.id = u.business_id
+      WHERE u.id = $1
+        AND u.business_id = $2
       `,
       [payload.sub, payload.businessId]
     );
@@ -75,6 +80,9 @@ export async function authenticateToken(req, res, next) {
     req.user = {
       id: String(user.id),
       businessId: String(user.business_id),
+      name: user.name,
+      email: user.email,
+      business_name: user.business_name,
       role: user.role,
     };
 
