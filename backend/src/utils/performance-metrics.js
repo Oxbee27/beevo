@@ -14,6 +14,15 @@ const measuredRoutes = new Map([
 
 const roundMs = (value) => Math.round(value * 100) / 100;
 
+function getPoolSnapshot(databasePool) {
+  return {
+    total: databasePool.totalCount,
+    idle: databasePool.idleCount,
+    waiting: databasePool.waitingCount,
+    max: databasePool.options.max,
+  };
+}
+
 export function performanceMetricsMiddleware(req, res, next) {
   if (process.env.ENABLE_PERFORMANCE_METRICS !== "true") {
     return next();
@@ -34,6 +43,7 @@ export function performanceMetricsMiddleware(req, res, next) {
     dbAcquireMaxMs: 0,
     dbExecutionTotalMs: 0,
     dbExecutionMaxMs: 0,
+    dbAcquisitions: [],
   };
 
   const startedAt = performance.now();
@@ -53,9 +63,8 @@ export function performanceMetricsMiddleware(req, res, next) {
         dbAcquireMaxMs: roundMs(context.dbAcquireMaxMs),
         dbExecutionTotalMs: roundMs(context.dbExecutionTotalMs),
         dbExecutionMaxMs: roundMs(context.dbExecutionMaxMs),
-        poolTotalCount: pool.totalCount,
-        poolIdleCount: pool.idleCount,
-        poolWaitingCount: pool.waitingCount,
+        pool: getPoolSnapshot(pool),
+        dbAcquisitions: context.dbAcquisitions,
         responseBytes: Number(res.getHeader("content-length")) || 0,
       })
     );
@@ -76,11 +85,18 @@ export async function trackDatabaseQuery(databasePool, sql, values = []) {
 
   let client;
   const acquireStartedAt = performance.now();
+  const acquisition = {
+    before: getPoolSnapshot(databasePool),
+  };
+
+  context.dbAcquisitions.push(acquisition);
 
   try {
     client = await databasePool.connect();
 
     const acquireMs = performance.now() - acquireStartedAt;
+    acquisition.durationMs = roundMs(acquireMs);
+    acquisition.after = getPoolSnapshot(databasePool);
     context.dbAcquireTotalMs += acquireMs;
     context.dbAcquireMaxMs = Math.max(context.dbAcquireMaxMs, acquireMs);
 
@@ -102,6 +118,9 @@ export async function trackDatabaseQuery(databasePool, sql, values = []) {
   } catch (error) {
     if (!client) {
       const acquireMs = performance.now() - acquireStartedAt;
+      acquisition.durationMs = roundMs(acquireMs);
+      acquisition.failed = true;
+      acquisition.after = getPoolSnapshot(databasePool);
       context.dbQueries += 1;
       context.dbTotalMs += acquireMs;
       context.dbMaxMs = Math.max(context.dbMaxMs, acquireMs);
