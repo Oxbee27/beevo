@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/database.js";
 import { getAuthCookie } from "../utils/auth-cookie.js";
+import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export async function authenticateToken(req, res, next) {
   const authorization = req.headers.authorization;
@@ -35,7 +36,7 @@ export async function authenticateToken(req, res, next) {
       });
     }
 
-    const result = await pool.query(
+    const result = await trackDatabaseQuery(pool.query(
       `
       SELECT
         u.id,
@@ -53,7 +54,7 @@ export async function authenticateToken(req, res, next) {
         AND u.business_id = $2
       `,
       [payload.sub, payload.businessId]
-    );
+    ));
 
     if (
       result.rowCount === 0 ||

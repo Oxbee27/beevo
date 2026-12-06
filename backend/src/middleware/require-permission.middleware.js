@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export function requirePermission(permissionCode) {
   return async function (req, res, next) {
@@ -9,7 +10,7 @@ export function requirePermission(permissionCode) {
     }
 
     try {
-      const result = await pool.query(
+      const result = await trackDatabaseQuery(pool.query(
         `
         SELECT
           u.role,
@@ -30,7 +31,7 @@ export function requirePermission(permissionCode) {
           req.user.businessId,
           permissionCode,
         ]
-      );
+      ));
 
       // The account may have been deleted or moved.
       if (result.rowCount === 0) {
