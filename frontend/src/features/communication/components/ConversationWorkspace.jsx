@@ -883,7 +883,7 @@ export default function ConversationWorkspace() {
                   <div className="mt-4 min-w-0 max-w-full max-h-96 space-y-3 overflow-x-hidden overflow-y-auto rounded-xl bg-warm-ivory p-3">
                     {sortConversationMessages(conversationDetail.messages || []).map((message) => (
                       <article key={message.id}
-                        className={`box-border min-w-0 w-fit max-w-[calc(100%-1rem)] sm:max-w-[calc(100%-2.5rem)] rounded-xl border border-inkberry/10 bg-white p-3 ${
+                        className={`box-border min-w-0 w-fit max-w-full overflow-hidden rounded-xl border border-inkberry/10 bg-white p-3 ${
                           message.direction === 'outbound' ? 'ml-auto' : 'mr-auto'
                         }`}>
                         <div className="flex flex-wrap justify-between gap-2">
@@ -894,7 +894,7 @@ export default function ConversationWorkspace() {
                             {formatDate(conversationMessageTime(message))}
                           </span>
                         </div>
-                        <p className="mt-2 block min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
+                        <p className="mt-2 block w-full min-w-0 max-w-full whitespace-pre-wrap break-all text-sm leading-6 text-inkberry [overflow-wrap:anywhere]">
                           {message.body || `[${message.message_type || 'Message'}]`}
                         </p>
                       </article>

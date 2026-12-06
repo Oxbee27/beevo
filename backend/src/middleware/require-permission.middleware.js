@@ -2,6 +2,12 @@ import pool from "../config/database.js";
 
 export function requirePermission(permissionCode) {
   return async function (req, res, next) {
+    // authenticateToken already loads the current database role.
+    // Owners have full access, so avoid a redundant permission query.
+    if (req.authenticatedRole === "owner") {
+      return next();
+    }
+
     try {
       const result = await pool.query(
         `

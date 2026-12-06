@@ -2,14 +2,16 @@ const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000")
   .replace(/\/+$/, "");
 
 export async function apiRequest(path, options = {}) {
-  const headers = {
-    "Content-Type": "application/json",
-    ...(options.headers || {}),
-  };
+  const headers = new Headers(options.headers || {});
+  const requestBody = options.body;
+  const isFormData =
+    typeof FormData !== "undefined" && requestBody instanceof FormData;
+
+  if (requestBody != null && !isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
   let response;
-
-  const requestBody = options.body;
   const isPlainObject =
     requestBody !== null &&
     typeof requestBody === "object" &&

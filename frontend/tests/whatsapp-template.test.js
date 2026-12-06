@@ -125,6 +125,7 @@ test('builds a WhatsApp reply payload with template parameters', () => {
     channel: 'whatsapp',
     body: '  Ada  \n Order 123 ',
     templateKey: '  order_update ',
+    whatsappCategory: 'utility',
     subject: 'unused subject',
   })
 
@@ -132,6 +133,7 @@ test('builds a WhatsApp reply payload with template parameters', () => {
   assert.deepEqual(result.payload, {
     body: '',
     templateKey: 'order_update',
+    whatsappCategory: 'utility',
     templateComponents: [{
       type: 'body',
       parameters: [
@@ -147,6 +149,7 @@ test('does not produce a WhatsApp payload when a placeholder is blank', () => {
     channel: 'whatsapp',
     body: 'Ada\n\nOrder 123',
     templateKey: 'order_update',
+    whatsappCategory: 'utility',
   })
 
   assert.equal(result.payload, null)

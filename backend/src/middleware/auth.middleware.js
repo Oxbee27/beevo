@@ -85,6 +85,7 @@ export async function authenticateToken(req, res, next) {
       business_name: user.business_name,
       role: user.role,
     };
+    req.authenticatedRole = user.role;
 
     return next();
   } catch (error) {
