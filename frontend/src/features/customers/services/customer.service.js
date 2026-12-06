@@ -1,22 +1,39 @@
 import { apiRequest } from '../../../services/api/api-client.js'
 
-export async function getCustomerDirectory() {
-  const result = await apiRequest('/customers')
+export async function getCustomerDirectory({
+  page = 1,
+  limit = 25,
+  search = '',
+} = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  })
+
+  if (search.trim()) params.set('search', search.trim())
+
+  const result = await apiRequest(`/customers/directory?${params.toString()}`)
   const customers = Array.isArray(result.data?.customers)
     ? result.data.customers
     : []
 
   return {
     customers,
-    count: Number.isFinite(result.count)
-      ? result.count
+    count: Number.isFinite(result.count) ? result.count : customers.length,
+    totalCount: Number.isFinite(result.totalCount)
+      ? result.totalCount
       : customers.length,
+    page: Number.isFinite(result.page) ? result.page : page,
+    limit: Number.isFinite(result.limit) ? result.limit : limit,
+    totalPages: Number.isFinite(result.totalPages) ? result.totalPages : 1,
   }
 }
 
 export async function getCustomers() {
-  const result = await getCustomerDirectory()
-  return result.customers
+  const result = await apiRequest('/customers')
+  return Array.isArray(result.data?.customers)
+    ? result.data.customers
+    : []
 }
 
 export async function getCustomer(id) {

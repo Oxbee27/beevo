@@ -245,15 +245,26 @@ export default function CustomersPage() {
   const [customers, setCustomers] = useState([])
   const [totalCustomers, setTotalCustomers] = useState(null)
   const [search, setSearch] = useState('')
+  const [directoryPage, setDirectoryPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [matchingCustomers, setMatchingCustomers] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const loadCustomers = useCallback(async ({ queued = false } = {}) => {
+  const loadCustomers = useCallback(async ({
+    queued = false,
+    page = directoryPage,
+    search: directorySearch = search,
+  } = {}) => {
     setError('')
+    setLoading(true)
+
     let serverCustomers = []
     let serverCustomerCount = null
+    let serverMatchingCount = 0
+    let serverTotalPages = 1
     let serverError = null
     let syncError = null
     let pending = []
@@ -265,10 +276,20 @@ export default function CustomersPage() {
       return
     }
 
-    try {
-      const directory = await getCustomerDirectory()
+    const loadDirectory = async () => {
+      const directory = await getCustomerDirectory({
+        page,
+        limit: 25,
+        search: directorySearch,
+      })
       serverCustomers = directory.customers
-      serverCustomerCount = directory.count
+      serverCustomerCount = directory.totalCount
+      serverMatchingCount = directory.count
+      serverTotalPages = directory.totalPages
+    }
+
+    try {
+      await loadDirectory()
     } catch (err) {
       serverError = err
     }
@@ -291,30 +312,38 @@ export default function CustomersPage() {
 
     if (synced > 0) {
       try {
-        const directory = await getCustomerDirectory()
-        serverCustomers = directory.customers
-        serverCustomerCount = directory.count
+        await loadDirectory()
       } catch (err) {
         serverError = err
       }
     }
+
+    const matchingPending = pending.filter((record) => {
+      const term = directorySearch.trim().toLowerCase()
+      return !term || [
+        record.data.name,
+        record.data.email,
+        record.data.phone,
+      ].some((value) => String(value || '').toLowerCase().includes(term))
+    })
 
     setTotalCustomers(
       serverCustomerCount === null
         ? null
         : serverCustomerCount + pending.length,
     )
-
+    setMatchingCustomers(serverMatchingCount + matchingPending.length)
+    setTotalPages(serverTotalPages)
     setCustomers([
       ...serverCustomers,
-      ...pending.map((record) => ({
+      ...(page === 1 ? matchingPending.map((record) => ({
         id: `offline-${record.localId}`,
         name: record.data.name,
         email: record.data.email,
         phone: record.data.phone,
         created_at: record.createdAt,
         syncStatus: 'pending',
-      })),
+      })) : []),
     ])
 
     if (syncError && syncError.code !== 'NETWORK_ERROR') {
@@ -336,29 +365,25 @@ export default function CustomersPage() {
     }
 
     setLoading(false)
-  }, [user?.businessId])
+  }, [user?.businessId, directoryPage, search])
 
   useEffect(() => {
-    void loadCustomers()
+    const timeout = window.setTimeout(() => {
+      void loadCustomers()
+    }, search.trim() ? 250 : 0)
 
     const handleOnline = () => {
       void loadCustomers()
     }
 
     window.addEventListener('online', handleOnline)
-    return () => window.removeEventListener('online', handleOnline)
-  }, [loadCustomers])
+    return () => {
+      window.clearTimeout(timeout)
+      window.removeEventListener('online', handleOnline)
+    }
+  }, [loadCustomers, search])
 
-  const filteredCustomers = useMemo(() => {
-    const term = search.trim().toLowerCase()
-
-    if (!term) return customers
-
-    return customers.filter((customer) =>
-      [customer.name, customer.email, customer.phone]
-        .some((value) => value?.toLowerCase().includes(term)),
-    )
-  }, [customers, search])
+  const filteredCustomers = useMemo(() => customers, [customers])
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 pb-10 sm:space-y-7">
@@ -401,7 +426,10 @@ export default function CustomersPage() {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setDirectoryPage(1)
+            }}
             placeholder="Search name, email or phone..."
             aria-label="Search customers"
             className="mt-2 w-full rounded-lg border border-inkberry/15 bg-warm-ivory px-3.5 py-3 text-sm text-inkberry outline-none placeholder:text-inkberry/35 focus:border-inkberry/60"
@@ -414,7 +442,7 @@ export default function CustomersPage() {
           <div>
             <h2 className="font-semibold text-inkberry">Customer directory</h2>
             <p className="mt-1 text-xs text-inkberry/50">
-              {loading ? 'Loading customers...' : `${filteredCustomers.length} customer${filteredCustomers.length === 1 ? '' : 's'} shown`}
+              {loading ? 'Loading customers...' : `${matchingCustomers.toLocaleString('en-NG')} customer${matchingCustomers === 1 ? '' : 's'} found`}
             </p>
             <p className="mt-1 text-xs text-inkberry/55">
               Select a customer to view their profile and details.
@@ -549,6 +577,32 @@ export default function CustomersPage() {
               </table>
             </div>
           </>
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex flex-col gap-3 border-t border-inkberry/10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-xs text-inkberry/55">
+              Page {directoryPage} of {totalPages}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDirectoryPage((current) => Math.max(1, current - 1))}
+                disabled={loading || directoryPage <= 1}
+                className="rounded-lg border border-inkberry/15 px-4 py-2 text-sm font-medium text-inkberry disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setDirectoryPage((current) => Math.min(totalPages, current + 1))}
+                disabled={loading || directoryPage >= totalPages}
+                className="rounded-lg border border-inkberry/15 px-4 py-2 text-sm font-medium text-inkberry disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
         )}
       </section>
 

@@ -43,7 +43,7 @@ describe("listFollowUps", () => {
     expect(sql).toContain("message_count");
     expect(sql).toContain("latest_message_channel");
     expect(sql).toContain("latest_message_status");
-    expect(sql).toContain("m.business_id = f.business_id");
-    expect(sql).toContain("m.follow_up_id = f.id");
+    expect(sql).toContain("m.business_id = $1");
+    expect(sql).toContain("GROUP BY m.business_id, m.follow_up_id");
   });
 });

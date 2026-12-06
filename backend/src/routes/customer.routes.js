@@ -4,6 +4,7 @@ import { requirePermission } from "../middleware/require-permission.middleware.j
 
 import { createCustomerController } from "../controllers/create-customer.controller.js";
 import { listCustomersController } from "../controllers/list-customers.controller.js";
+import { listCustomerDirectoryController } from "../controllers/list-customer-directory.controller.js";
 import { getCustomerController } from "../controllers/get-customer.controller.js";
 import { updateCustomerController } from "../controllers/update-customer.controller.js";
 import { deleteCustomerController } from "../controllers/delete-customer.controller.js";
@@ -18,6 +19,7 @@ router.use(authenticateToken);
 
 router.post("/", requirePermission("customers.create"), createCustomerController);
 router.get("/", requirePermission("customers.view"), listCustomersController);
+router.get("/directory", requirePermission("customers.view"), listCustomerDirectoryController);
 router.get(
   "/:id/communication-preferences",
   requirePermission("customers.view"),
