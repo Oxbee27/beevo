@@ -10,7 +10,7 @@ export function requirePermission(permissionCode) {
     }
 
     try {
-      const result = await trackDatabaseQuery(pool.query(
+      const result = await trackDatabaseQuery(pool,
         `
         SELECT
           u.role,
@@ -31,7 +31,7 @@ export function requirePermission(permissionCode) {
           req.user.businessId,
           permissionCode,
         ]
-      ));
+      );
 
       // The account may have been deleted or moved.
       if (result.rowCount === 0) {

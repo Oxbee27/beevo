@@ -24,7 +24,7 @@ export async function listCustomerDirectory(
   const limitPosition = normalizedSearch ? "$3" : "$2";
   const offsetPosition = normalizedSearch ? "$4" : "$3";
 
-  const customersQuery = trackDatabaseQuery(pool.query(
+  const customersQuery = trackDatabaseQuery(pool,
     `SELECT
        id, business_id, name, email, phone, notes,
        created_at, updated_at
@@ -35,23 +35,23 @@ export async function listCustomerDirectory(
      LIMIT ${limitPosition}
      OFFSET ${offsetPosition}`,
     pageValues
-  ));
+  );
 
-  const totalCountQuery = trackDatabaseQuery(pool.query(
+  const totalCountQuery = trackDatabaseQuery(pool,
     `SELECT COUNT(*)::int AS count
      FROM customers
      WHERE business_id = $1`,
     [businessId]
-  ));
+  );
 
   const matchingCountQuery = normalizedSearch
-    ? trackDatabaseQuery(pool.query(
+    ? trackDatabaseQuery(pool,
         `SELECT COUNT(*)::int AS count
          FROM customers
          WHERE business_id = $1
          ${searchCondition}`,
         [businessId, pattern]
-      ))
+      )
     : totalCountQuery;
 
   const [customersResult, matchingCountResult, totalCountResult] =

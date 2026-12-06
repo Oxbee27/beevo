@@ -2,7 +2,7 @@ import pool from "../config/database.js";
 import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export async function listFollowUps(businessId) {
-  const result = await trackDatabaseQuery(pool.query(
+  const result = await trackDatabaseQuery(pool,
     `SELECT
        f.*,
        e.subject AS enquiry_subject,
@@ -44,7 +44,7 @@ export async function listFollowUps(businessId) {
        f.due_at ASC,
        f.id ASC`,
     [businessId]
-  ));
+  );
 
   return result.rows;
 }

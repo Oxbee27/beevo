@@ -36,7 +36,7 @@ export async function authenticateToken(req, res, next) {
       });
     }
 
-    const result = await trackDatabaseQuery(pool.query(
+    const result = await trackDatabaseQuery(pool,
       `
       SELECT
         u.id,
@@ -54,7 +54,7 @@ export async function authenticateToken(req, res, next) {
         AND u.business_id = $2
       `,
       [payload.sub, payload.businessId]
-    ));
+    );
 
     if (
       result.rowCount === 0 ||
