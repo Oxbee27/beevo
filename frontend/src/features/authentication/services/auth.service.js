@@ -1,12 +1,21 @@
 import { apiRequest } from "../../../services/api/api-client.js";
 
+function normalizeAuthenticatedUser(user) {
+  if (!user) return user;
+
+  return {
+    ...user,
+    businessId: user.businessId ?? user.business_id,
+  };
+}
+
 export async function loginService(credentials) {
   const result = await apiRequest("/auth/login", {
     method: "POST",
     body: JSON.stringify(credentials),
   });
 
-  return result.data.user;
+  return normalizeAuthenticatedUser(result.data.user);
 }
 
 export async function googleLoginService(credential) {
@@ -15,7 +24,7 @@ export async function googleLoginService(credential) {
     body: JSON.stringify({ credential }),
   });
 
-  return result.data.user;
+  return normalizeAuthenticatedUser(result.data.user);
 }
 
 export async function registerService(details) {
@@ -29,7 +38,7 @@ export async function registerService(details) {
 
 export async function getCurrentUserService() {
   const result = await apiRequest("/auth/me");
-  return result.data.user;
+  return normalizeAuthenticatedUser(result.data.user);
 }
 
 export async function logoutService() {
