@@ -1,4 +1,5 @@
 import pool from "../config/database.js";
+import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export async function listCustomerDirectory(
   businessId,
@@ -23,7 +24,7 @@ export async function listCustomerDirectory(
   const limitPosition = normalizedSearch ? "$3" : "$2";
   const offsetPosition = normalizedSearch ? "$4" : "$3";
 
-  const customersQuery = pool.query(
+  const customersQuery = trackDatabaseQuery(pool.query(
     `SELECT
        id, business_id, name, email, phone, notes,
        created_at, updated_at
@@ -34,23 +35,23 @@ export async function listCustomerDirectory(
      LIMIT ${limitPosition}
      OFFSET ${offsetPosition}`,
     pageValues
-  );
+  ));
 
-  const totalCountQuery = pool.query(
+  const totalCountQuery = trackDatabaseQuery(pool.query(
     `SELECT COUNT(*)::int AS count
      FROM customers
      WHERE business_id = $1`,
     [businessId]
-  );
+  ));
 
   const matchingCountQuery = normalizedSearch
-    ? pool.query(
+    ? trackDatabaseQuery(pool.query(
         `SELECT COUNT(*)::int AS count
          FROM customers
          WHERE business_id = $1
          ${searchCondition}`,
         [businessId, pattern]
-      )
+      ))
     : totalCountQuery;
 
   const [customersResult, matchingCountResult, totalCountResult] =

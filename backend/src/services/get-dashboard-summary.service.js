@@ -1,7 +1,8 @@
 import pool from "../config/database.js";
+import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export async function getDashboardSummary(businessId) {
-  const result = await pool.query(
+  const result = await trackDatabaseQuery(pool.query(
     `WITH customer_summary AS (
        SELECT COUNT(*)::int AS total_customers
        FROM customers
@@ -46,7 +47,7 @@ export async function getDashboardSummary(businessId) {
      CROSS JOIN enquiry_summary
      CROSS JOIN follow_up_summary`,
     [businessId]
-  );
+  ));
 
   const summary = result.rows[0];
 

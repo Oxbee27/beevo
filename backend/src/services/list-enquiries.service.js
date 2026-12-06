@@ -1,8 +1,9 @@
 
 import pool from "../config/database.js";
+import { trackDatabaseQuery } from "../utils/performance-metrics.js";
 
 export async function listEnquiries(businessId) {
-  const result = await pool.query(
+  const result = await trackDatabaseQuery(pool.query(
     `SELECT
        e.*,
        c.name AS customer_name
@@ -13,7 +14,7 @@ export async function listEnquiries(businessId) {
      WHERE e.business_id = $1
      ORDER BY e.created_at DESC, e.id DESC`,
     [businessId]
-  );
+  ));
 
   return result.rows;
 }

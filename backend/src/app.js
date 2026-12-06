@@ -1,3 +1,4 @@
+import { performanceMetricsMiddleware } from "./utils/performance-metrics.js";
 import "dotenv/config";
 import pool from "./config/database.js";
 import { verifyWhatsAppWebhook, handleWhatsAppWebhook } from "./controllers/whatsapp-webhook.controller.js";
@@ -119,6 +120,8 @@ app.use("/auth", authRoutes);
 
 app.use("/roles", roleRoutes);
 app.use("/staff", staffRoutes);
+app.use(performanceMetricsMiddleware);
+
 app.use("/customers", customerRoutes);
 app.use("/products", productRoutes);
 
