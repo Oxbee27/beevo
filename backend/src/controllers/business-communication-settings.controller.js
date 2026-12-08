@@ -8,6 +8,10 @@ const EDITABLE_FIELDS = {
     max: 11,
     pattern: /^[A-Za-z0-9]{3,11}$/,
   },
+  sms_inbound_number: {
+    max: 16,
+    pattern: /^\+[1-9][0-9]{7,14}$/,
+  },
   whatsapp_business_account_id: { max: 100 },
   whatsapp_phone_number_id: { max: 100 },
   whatsapp_display_number: { max: 30 },
@@ -41,6 +45,7 @@ const DEFAULT_SETTINGS = {
   email_domain_records: [],
   email_domain_provider_status: null,
   sms_sender_id: null,
+  sms_inbound_number: null,
   sms_status: "not_configured",
   whatsapp_business_account_id: null,
   whatsapp_phone_number_id: null,
@@ -122,10 +127,22 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
     }
   }
 
+  let client;
+  let transactionStarted = false;
+
   try {
     const businessId = req.user.businessId;
+    const usesInboundNumber = Object.hasOwn(input, "sms_inbound_number");
 
-    const existing = await pool.query(
+    if (usesInboundNumber) {
+      client = await pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+    }
+
+    const db = client ?? pool;
+
+    const existing = await db.query(
       `SELECT ${SELECT_FIELDS}
        FROM business_communication_profiles
        WHERE business_id = $1`,
@@ -143,14 +160,31 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
       merged[key] = input[key];
     }
 
-    const columns = EDITABLE_NAMES.join(", ");
-    const placeholders = EDITABLE_NAMES
+    if (
+      Object.hasOwn(input, "sms_sender_id") &&
+      input.sms_sender_id !== current.sms_sender_id
+    ) {
+      merged.sms_status = input.sms_sender_id ? "pending" : "not_configured";
+    }
+
+    const columns = [...EDITABLE_NAMES, "sms_status"].join(", ");
+    const placeholders = [...EDITABLE_NAMES, "sms_status"]
       .map((_, index) => `$${index + 2}`)
       .join(", ");
 
-    const updates = EDITABLE_NAMES
-      .map((field) => `${field} = EXCLUDED.${field}`)
-      .join(", ");
+    const updates = [
+      ...EDITABLE_NAMES.map((field) => `${field} = EXCLUDED.${field}`),
+      `sms_status = CASE
+        WHEN business_communication_profiles.sms_sender_id
+          IS DISTINCT FROM EXCLUDED.sms_sender_id
+        THEN CASE
+          WHEN EXCLUDED.sms_sender_id IS NULL OR BTRIM(EXCLUDED.sms_sender_id) = ''
+          THEN 'not_configured'
+          ELSE 'pending'
+        END
+        ELSE business_communication_profiles.sms_status
+      END`,
+    ].join(", ");
 
     const oldDomain = current.email_sender_address?.split("@").pop()?.toLowerCase() || null;
     const newDomain = merged.email_sender_address?.split("@").pop()?.toLowerCase() || null;
@@ -165,9 +199,12 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
          email_domain_provider_status = NULL`
       : "";
 
-    const values = EDITABLE_NAMES.map((field) => merged[field]);
+    const values = [
+      ...EDITABLE_NAMES.map((field) => merged[field]),
+      merged.sms_status,
+    ];
 
-    const result = await pool.query(
+    const result = await db.query(
       `INSERT INTO business_communication_profiles (
          business_id, ${columns}
        )
@@ -180,15 +217,114 @@ export async function updateBusinessCommunicationSettingsController(req, res) {
       [businessId, ...values],
     );
 
+    if (usesInboundNumber) {
+      const inboundNumber = merged.sms_inbound_number;
+
+      if (inboundNumber) {
+        const conflict = await client.query(
+          `SELECT business_id
+           FROM business_communication_channels
+           WHERE channel = 'sms'
+             AND provider = 'termii'
+             AND inbound_address = $1
+             AND business_id <> $2
+           LIMIT 1`,
+          [inboundNumber, businessId],
+        );
+
+        if (conflict.rowCount > 0) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+
+          return res.status(409).json({
+            success: false,
+            message: "This SMS receiving number is already connected to another business.",
+          });
+        }
+      }
+
+      // Remove the previous inbound assignment without disconnecting
+      // the Termii channel used for outbound SMS.
+      await client.query(
+        `UPDATE business_communication_channels
+         SET inbound_address = NULL,
+             updated_at = NOW()
+         WHERE business_id = $1
+           AND channel = 'sms'
+           AND provider = 'termii'
+           AND inbound_address IS NOT NULL`,
+        [businessId],
+      );
+
+      if (inboundNumber) {
+        await client.query(
+          `INSERT INTO business_communication_channels (
+             business_id,
+             channel,
+             provider,
+             connection_mode,
+             display_name,
+             address,
+             inbound_address,
+             connection_status,
+             is_active
+           )
+           VALUES (
+             $1,
+             'sms',
+             'termii',
+             'dedicated',
+             'Termii SMS',
+             $2,
+             $2,
+             'connected',
+             TRUE
+           )
+           ON CONFLICT (business_id, channel, provider, address)
+           DO UPDATE SET
+             inbound_address = EXCLUDED.inbound_address,
+             connection_status = 'connected',
+             is_active = TRUE,
+             updated_at = NOW()`,
+          [businessId, inboundNumber],
+        );
+      }
+    }
+
+    if (transactionStarted) {
+      await client.query("COMMIT");
+      transactionStarted = false;
+    }
+
     return res.status(200).json({
       success: true,
       message: "Business communication settings updated.",
       data: result.rows[0],
     });
-  } catch {
+  } catch (error) {
+    if (transactionStarted && client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Preserve the original error.
+      }
+    }
+
+    if (
+      error?.code === "23505" &&
+      Object.hasOwn(input, "sms_inbound_number")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This SMS receiving number is already connected to another business.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to update business communication settings.",
     });
+  } finally {
+    client?.release();
   }
 }

@@ -40,6 +40,7 @@ const defaultProfile = {
   email_reply_to: "support@example.com",
   email_status: "pending",
   sms_sender_id: "STORE123",
+  sms_inbound_number: null,
   sms_status: "pending",
   whatsapp_business_account_id: null,
   whatsapp_phone_number_id: null,

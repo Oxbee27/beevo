@@ -18,6 +18,7 @@ import { loadMetaEmbeddedSignupSdk } from '../services/meta-embedded-signup.js'
 const emptySettings = {
   email_status: 'not_configured',
   sms_sender_id: '',
+  sms_inbound_number: '',
   sms_status: 'not_configured',
   whatsapp_business_account_id: '',
   whatsapp_phone_number_id: '',
@@ -582,6 +583,7 @@ export default function BusinessCommunicationSettingsPage() {
 
     const payload = {
       sms_sender_id: settings.sms_sender_id.trim(),
+      sms_inbound_number: settings.sms_inbound_number.trim() || null,
       whatsapp_business_account_id: settings.whatsapp_business_account_id.trim(),
       whatsapp_phone_number_id: settings.whatsapp_phone_number_id.trim(),
       whatsapp_display_number: settings.whatsapp_display_number.trim(),
@@ -878,6 +880,14 @@ export default function BusinessCommunicationSettingsPage() {
             onChange={handleChange}
             placeholder="Your approved Sender ID"
             help="Use 3–11 letters or numbers. Saving an ID here does not mean the mobile networks have approved it."
+          />
+          <Field
+            label="SMS receiving number"
+            name="sms_inbound_number"
+            value={settings.sms_inbound_number}
+            onChange={handleChange}
+            placeholder="+2348012345678"
+            help="Enter the Termii number provisioned for receiving SMS, including the country code. Leave blank if your business does not receive SMS replies."
           />
         </ChannelSection>
 

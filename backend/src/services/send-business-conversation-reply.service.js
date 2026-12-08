@@ -80,6 +80,30 @@ export async function sendBusinessConversationReply({
       throw conflict("This conversation does not have a valid recipient.");
     }
 
+    if (conversation.channel === "sms") {
+      const senderProfile = await client.query(
+        `
+          SELECT sms_sender_id, sms_status
+          FROM business_communication_profiles
+          WHERE business_id = $1
+          FOR SHARE
+        `,
+        [businessId],
+      );
+
+      const profile = senderProfile.rows[0];
+
+      if (
+        profile?.sms_status !== "approved" ||
+        typeof profile?.sms_sender_id !== "string" ||
+        !/^[A-Za-z0-9]{3,11}$/.test(profile.sms_sender_id.trim())
+      ) {
+        throw conflict(
+          "An approved SMS Sender ID must be configured before replying to customers.",
+        );
+      }
+    }
+
     if (conversation.channel === "whatsapp") {
       if (!["marketing", "utility", "authentication"].includes(whatsappCategory)) {
         throw conflict("Choose the approved WhatsApp template category.");

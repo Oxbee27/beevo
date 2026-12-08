@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { processTermiiWebhookEvent } from "../services/process-termii-webhook.service.js";
+import { processTermiiInboundMessage } from "../services/process-termii-inbound-message.service.js";
 
 function verifyTermiiSignature(rawBody, signature, secret) {
   if (
@@ -64,7 +65,11 @@ export async function handleTermiiWebhook(req, res, next) {
       .update(req.body)
       .digest("hex");
 
-    const result = await processTermiiWebhookEvent({
+    const processor = String(event.type || "").toLowerCase() === "inbound"
+      ? processTermiiInboundMessage
+      : processTermiiWebhookEvent;
+
+    const result = await processor({
       eventFingerprint,
       event,
     });

@@ -58,6 +58,13 @@ describe("sendBusinessConversationReply", () => {
         return { rowCount: 1, rows: [conversation] };
       }
 
+      if (normalized.includes("FROM business_communication_profiles")) {
+        return {
+          rowCount: 1,
+          rows: [{ sms_sender_id: "Beevo", sms_status: "approved" }],
+        };
+      }
+
       if (normalized.includes("FROM customer_communication_preferences")) {
         return {
           rowCount: 1,
